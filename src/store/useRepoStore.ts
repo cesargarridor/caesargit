@@ -291,7 +291,26 @@ export const useRepoStore = create<RepoState>((set, get) => {
         invoke("watch_repo", { repoPath: info.path }).catch((e) => pushToast(toAppError(e).message));
         await get().refresh(info.id);
       } catch (e) {
-        pushToast(toAppError(e).message);
+        const err = toAppError(e);
+        // El repo trae comandos que git ejecutaría (hooks, core.sshCommand, filtros...): no se abre sin que el usuario lo acepte.
+        if (err.code === "untrusted_repo") {
+          const ok = await get().confirm({
+            title: "¿Confiar en este repositorio?",
+            message: `${err.message}\n\nSolo continúa si el repositorio es tuyo o de alguien de confianza: esos comandos se ejecutarán en tu equipo al usarlo.`,
+            confirmLabel: "Confiar y abrir",
+            danger: true,
+          });
+          if (!ok) return;
+          try {
+            await invoke("trust_repo", { path });
+          } catch (e2) {
+            pushToast(toAppError(e2).message);
+            return;
+          }
+          await get().openRepo(path);
+          return;
+        }
+        pushToast(err.message);
       }
     },
 

@@ -46,7 +46,7 @@ fn validate_external_path(p: &str) -> Result<PathBuf> {
     if path.components().any(|c| matches!(c, Component::ParentDir)) {
         return Err(AppError::invalid_path("la ruta contiene '..'"));
     }
-    let dot_git = |p: &Path| p.components().any(|c| matches!(c, Component::Normal(n) if n.to_string_lossy().eq_ignore_ascii_case(".git")));
+    let dot_git = |p: &Path| p.components().any(|c| matches!(c, Component::Normal(n) if path_guard::is_dot_git_name(n)));
     if dot_git(path) {
         return Err(AppError::invalid_path("la ruta no puede pasar por un directorio .git"));
     }
@@ -569,7 +569,12 @@ pub async fn add_worktree(repo_path: String, path: String, branch: String, new_b
     let r = root(&repo_path).await?;
     tracked(&r, "Añadir worktree", async {
         let p = validate_external_path(&path)?;
-        let ps = p.to_string_lossy().into_owned();
+        // Windows: `canonicalize` devuelve `\\?\C:\...` y git no sabe crear carpetas con ese prefijo (fallaba con
+        // «could not create leading directories»). Se le pasa la ruta normal.
+        let ps = {
+            let s = p.to_string_lossy().into_owned();
+            s.strip_prefix(r"\\?\").map(str::to_string).unwrap_or(s)
+        };
         if new_branch {
             validate_branch_name(&branch)?;
             let mut args = vec!["worktree", "add", "-b", branch.as_str(), "--", ps.as_str()];
@@ -753,7 +758,10 @@ pub async fn lfs_status(repo_path: String) -> Result<LfsStatus> {
 pub async fn lfs_install(repo_path: String) -> Result<String> {
     let r = root(&repo_path).await?;
     require_lfs(&r).await?;
-    executor::write(&r, &["lfs", "install", "--local"]).await
+    let out = executor::write(&r, &["lfs", "install", "--local"]).await?;
+    // `lfs install --local` añade filtros y hooks propios de git-lfs al repo: lo pidió el usuario, no se vuelve a preguntar.
+    crate::security::repo_trust::refresh_after_user_change(&r).await;
+    Ok(out)
 }
 
 #[tauri::command]
@@ -924,7 +932,7 @@ async fn load_flow(root: &Path) -> Result<FlowConfig> {
     let d = FlowConfig::default();
     let master = cfg_get(root, "gitflow.branch.master").await;
     let develop = cfg_get(root, "gitflow.branch.develop").await;
-    Ok(FlowConfig {
+    let cfg = FlowConfig {
         initialized: master.is_some() && develop.is_some(),
         master: master.unwrap_or(d.master),
         develop: develop.unwrap_or(d.develop),
@@ -933,7 +941,26 @@ async fn load_flow(root: &Path) -> Result<FlowConfig> {
         hotfix: cfg_get(root, "gitflow.prefix.hotfix").await.unwrap_or(d.hotfix),
         support: cfg_get(root, "gitflow.prefix.support").await.unwrap_or(d.support),
         version_tag: cfg_get(root, "gitflow.prefix.versiontag").await.unwrap_or(d.version_tag),
-    })
+    };
+    // Estos valores salen de `.git/config` (no confiable) y acaban como argumentos de `checkout`, `merge`, `push`...:
+    // se validan igual que si los hubiera escrito el usuario en el formulario. Una opción como `--receive-pack=…`
+    // en `gitflow.branch.develop` no puede llegar a git.
+    if cfg.initialized {
+        validate_flow_config(&cfg).map_err(|_| AppError::invalid_arg("la configuración de Gitflow de .git/config no es válida"))?;
+    }
+    Ok(cfg)
+}
+
+fn validate_flow_config(c: &FlowConfig) -> Result<()> {
+    validate_branch_name(&c.master)?;
+    validate_branch_name(&c.develop)?;
+    for p in [&c.feature, &c.release, &c.hotfix, &c.support] {
+        check_prefix(p)?;
+    }
+    if !c.version_tag.is_empty() {
+        validate_branch_name(&format!("{}1", c.version_tag))?;
+    }
+    Ok(())
 }
 
 async fn require_flow(root: &Path) -> Result<FlowConfig> {
@@ -1306,6 +1333,8 @@ pub async fn write_hook(repo_path: String, name: String, content: String) -> Res
     let target = if !real.exists() && dis.is_file() { dis } else { real };
     tokio::fs::write(&target, content.replace("\r\n", "\n")).await?;
     make_exec(&target)?;
+    // Editar un hook es decisión explícita del usuario sobre un repo ya de confianza: no se vuelve a preguntar por él.
+    crate::security::repo_trust::refresh_after_user_change(&r).await;
     Ok(())
 }
 
@@ -1340,6 +1369,7 @@ pub async fn toggle_hook(repo_path: String, name: String, enabled: bool) -> Resu
     } else if !dis.is_file() {
         return Err(AppError::invalid_arg("el hook no existe"));
     }
+    crate::security::repo_trust::refresh_after_user_change(&r).await;
     Ok(())
 }
 
@@ -1360,6 +1390,7 @@ pub async fn delete_hook(repo_path: String, name: String) -> Result<()> {
     if !any {
         return Err(AppError::invalid_arg("el hook no existe"));
     }
+    crate::security::repo_trust::refresh_after_user_change(&r).await;
     Ok(())
 }
 
@@ -1683,7 +1714,10 @@ mod tests {
         sh(d, &["config", "user.name", "Test"]);
         sh(d, &["config", "user.email", "t@example.com"]);
         sh(d, &["config", "commit.gpgsign", "false"]);
+        sh(d, &["config", "core.autocrlf", "false"]); // tests portables a Windows (autocrlf global)
         sh(d, &["config", "protocol.file.allow", "always"]);
+        // Estos tests fijan a propósito claves que el control de confianza marcaría (`protocol.*.allow`, `core.hooksPath`...).
+        crate::security::repo_trust::test_trust(d);
         let p = d.to_string_lossy().into_owned();
         (td, p)
     }
@@ -1701,9 +1735,12 @@ mod tests {
 
     #[test]
     fn urls() {
-        for ok in ["https://github.com/a/b.git", "ssh://git@host/a.git", "git@github.com:a/b.git", "file:///tmp/x", "/tmp/x", "./sub", "../sub", "C:\\repos\\x"] {
+        for ok in ["https://github.com/a/b.git", "ssh://git@host/a.git", "git@github.com:a/b.git", "file:///tmp/x", "./sub", "../sub", "C:\\repos\\x"] {
             assert!(validate_git_url(ok).is_ok(), "{ok}");
         }
+        // `/tmp/x` es una ruta absoluta solo en Unix (en Windows hace falta unidad).
+        #[cfg(unix)]
+        assert!(validate_git_url("/tmp/x").is_ok());
         for bad in ["ext::sh -c touch /tmp/x", "--upload-pack=evil", "-oProxy", "http://x/y", "ssh://-oProxyCommand=x/y", "git@-host:x", "ftp://x", "", "https://a b", "ext::x", "foo"] {
             assert!(validate_git_url(bad).is_err(), "{bad}");
         }
@@ -1798,6 +1835,7 @@ mod tests {
         sh(td2.path(), &["clone", "-q", &p, d2.to_str().unwrap()]);
         sh(&d2, &["config", "user.name", "T"]);
         sh(&d2, &["config", "user.email", "t@x.com"]);
+        sh(&d2, &["config", "core.autocrlf", "false"]);
         sh(&d2, &["reset", "-q", "--hard", "HEAD~1"]);
         let p2 = d2.to_string_lossy().into_owned();
         apply_patch(p2.clone(), patch.clone(), true, false).await.unwrap();
@@ -1837,7 +1875,8 @@ mod tests {
         submodule_add(p.clone(), url.clone(), "libs/inner".into(), None).await.unwrap();
         let l = list_submodules(p.clone()).await.unwrap();
         assert_eq!(l.len(), 1);
-        assert_eq!((l[0].path.as_str(), l[0].status.as_str(), l[0].url.as_str()), ("libs/inner", "ok", url.as_str()));
+        // Git normaliza `\` a `/` en la URL guardada (Windows).
+        assert_eq!((l[0].path.as_str(), l[0].status.as_str(), l[0].url.replace('\\', "/")), ("libs/inner", "ok", url.replace('\\', "/")));
         assert_eq!(l[0].sha.len(), 40);
         sh(d, &["commit", "-q", "-m", "add sub"]);
         submodule_sync(p.clone(), true).await.unwrap();
@@ -2191,5 +2230,48 @@ mod tests {
         save_patch(ok.to_str().unwrap().into(), "x".into()).await.unwrap();
         assert!(ok.exists());
         let _ = p;
+    }
+
+    /// La config de Gitflow sale de `.git/config` (no confiable): no puede colar opciones de git.
+    #[tokio::test]
+    async fn gitflow_config_del_repo_se_valida() {
+        let (td, p) = init();
+        let d = td.path();
+        commit_file(d, "a.txt", "1\n", "base");
+        sh(d, &["config", "--", "gitflow.branch.master", "main"]);
+        sh(d, &["config", "--", "gitflow.branch.develop", "--receive-pack=evil"]);
+        assert!(flow_get_config(p.clone()).await.is_err());
+        assert!(flow_status(p.clone()).await.is_err());
+        sh(d, &["config", "--", "gitflow.branch.develop", "develop"]);
+        assert!(flow_get_config(p.clone()).await.unwrap().initialized);
+        sh(d, &["config", "--", "gitflow.prefix.feature", "--x/"]);
+        assert!(flow_get_config(p.clone()).await.is_err());
+        sh(d, &["config", "--", "gitflow.prefix.feature", "feature/"]);
+        sh(d, &["config", "--", "gitflow.prefix.versiontag", "-v"]);
+        assert!(flow_get_config(p.clone()).await.is_err());
+    }
+
+    /// Instalar LFS o editar hooks desde la app no hace que el repo vuelva a pedir confianza.
+    #[tokio::test]
+    async fn editar_hooks_no_pide_confianza_de_nuevo() {
+        let td = tempfile::tempdir().unwrap();
+        let d = td.path();
+        sh(d, &["init", "-q", "-b", "main"]);
+        sh(d, &["config", "user.name", "T"]);
+        sh(d, &["config", "user.email", "t@x.com"]);
+        let p = d.to_string_lossy().into_owned();
+        write_hook(p.clone(), "pre-commit".into(), "#!/bin/sh\nexit 0\n".into()).await.unwrap();
+        crate::security::repo_trust::forget_cache_for_tests(&std::fs::canonicalize(d).unwrap());
+        assert!(list_hooks(p.clone()).await.is_ok(), "el hook que acaba de escribir el usuario no debe pedir confianza");
+        // un hook que aparece por fuera sí la pide
+        let h = d.join(".git/hooks/post-commit");
+        std::fs::write(&h, "#!/bin/sh\ntouch x\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&h, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        crate::security::repo_trust::forget_cache_for_tests(&std::fs::canonicalize(d).unwrap());
+        assert_eq!(list_hooks(p).await.unwrap_err().code, "untrusted_repo");
     }
 }

@@ -17,6 +17,9 @@ pub fn validate_ref(s: &str) -> Result<&str> {
     if s.is_empty()
         || s.len() > 255
         || s.starts_with('-')
+        // `+x` en un refspec fuerza el push y `:x` lo convierte en borrado: nunca son una referencia legítima.
+        || s.starts_with('+')
+        || s.starts_with(':')
         || s.contains("..")
         || !REF_RE.is_match(s)
     {
@@ -71,7 +74,7 @@ pub fn validate_remote(s: &str) -> Result<&str> {
 }
 
 static URL_SCHEME_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"^(https?|ssh|git|file)://[^\s]+$").unwrap());
-static SCP_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"^[A-Za-z0-9._-]+@[A-Za-z0-9._-]+:[^\s:][^\s]*$").unwrap());
+static SCP_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"^[A-Za-z0-9._-]+@[A-Za-z0-9][A-Za-z0-9._-]*:[^\s:][^\s]*$").unwrap());
 static DATE_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"^[0-9A-Za-z :.+/_-]{1,60}$").unwrap());
 
 /// URL de remoto/clone: https/http/ssh/git/file, scp-like `user@host:path` o ruta local absoluta.
@@ -79,11 +82,24 @@ static DATE_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"^[0-9A-Za-z :.+/_-]{1,60
 pub fn validate_url(s: &str) -> Result<&str> {
     let local = (s.starts_with('/') || s.chars().nth(1) == Some(':') && s.chars().next().is_some_and(|c| c.is_ascii_alphabetic()))
         && !s.chars().any(|c| c.is_control());
+    let lower = s.to_ascii_lowercase();
+    // Con esquema (`ssh://host/...`), la autoridad no puede empezar por `-` ni llevar `@-`: ssh la tomaría como opción
+    // (`ssh://-oProxyCommand=...`). Git moderno también lo bloquea; aquí se rechaza antes de llegar a él.
+    let authority_ok = match s.split_once("://") {
+        Some((_, rest)) if URL_SCHEME_RE.is_match(s) => {
+            let auth = rest.split('/').next().unwrap_or("");
+            !auth.starts_with('-') && !auth.contains("@-") && (!auth.is_empty() || lower.starts_with("file://"))
+        }
+        _ => true,
+    };
     let ok = !s.is_empty()
         && s.len() <= 2048
         && !s.starts_with('-')
         && !s.chars().any(|c| c.is_control() || c == '\0')
         && !s.contains("::")
+        && !lower.contains("--upload-pack")
+        && !lower.contains("--exec")
+        && authority_ok
         && (URL_SCHEME_RE.is_match(s) || SCP_RE.is_match(s) || local);
     if ok {
         Ok(s)
@@ -171,6 +187,9 @@ mod tests {
         assert!(validate_ref("a b").is_err());
         assert!(validate_ref("a..b").is_err());
         assert!(validate_ref("a;rm").is_err());
+        assert!(validate_ref("+main").is_err());
+        assert!(validate_ref(":main").is_err());
+        assert!(validate_ref("feature+x").is_ok());
         assert!(validate_ref("").is_err());
     }
 
@@ -210,6 +229,13 @@ mod tests {
         assert!(validate_url("/tmp/repo").is_ok());
         assert!(validate_url("C:\\repos\\x").is_ok());
         assert!(validate_url("--upload-pack=x").is_err());
+        assert!(validate_url("ssh://-oProxyCommand=touch${IFS}x/y").is_err());
+        assert!(validate_url("ssh://git@-oProxyCommand=x/y").is_err());
+        assert!(validate_url("https://-evil/x").is_err());
+        assert!(validate_url("git@-oProxyCommand:x/y").is_err());
+        assert!(validate_url("https://github.com/a/--exec=b").is_err());
+        assert!(validate_url("file:///tmp/repo").is_ok());
+        assert!(validate_url("ssh://git@github.com/a/b.git").is_ok());
         assert!(validate_url("ext::sh -c touch% /tmp/pwn").is_err());
         assert!(validate_url("https://a b").is_err());
         assert!(validate_config_key("user.name").is_ok());
