@@ -219,9 +219,21 @@ pub fn lfs_hook_text(name: &str) -> Option<String> {
     ))
 }
 
-/// ¿`content` es exactamente el hook que genera git-lfs para `name`? (ignora saltos de línea CRLF y blancos finales)
+/// Variante de git-lfs ≥ 3.6: el aviso se imprime con `printf` en vez de `echo` (mismo hook, otro texto).
+pub fn lfs_hook_text_printf(name: &str) -> Option<String> {
+    lfs_hook_text(name)?;
+    Some(format!(
+        "#!/bin/sh\ncommand -v git-lfs >/dev/null 2>&1 || {{ printf >&2 \"\\n%s\\n\\n\" \"This repository is configured for Git LFS but 'git-lfs' was not found on your path. If you no longer wish to use Git LFS, remove this hook by deleting the '{name}' file in the hooks directory (set by 'core.hookspath'; usually '.git/hooks').\"; exit 2; }}\ngit lfs {name} \"$@\"\n"
+    ))
+}
+
+/// ¿`content` es exactamente el hook que genera git-lfs para `name` (en alguna de las versiones conocidas)? Se compara
+/// completo, ignorando saltos de línea CRLF y blancos finales. Si git-lfs cambia el texto otra vez, el hook deja de
+/// reconocerse y se trata como cualquier otro (pide confianza / no se oculta): falla hacia el lado seguro.
 pub fn is_lfs_hook(name: &str, content: &str) -> bool {
-    lfs_hook_text(name).is_some_and(|t| content.replace("\r\n", "\n").trim_end() == t.trim_end())
+    let c = content.replace("\r\n", "\n");
+    let c = c.trim_end();
+    [lfs_hook_text(name), lfs_hook_text_printf(name)].into_iter().flatten().any(|t| c == t.trim_end())
 }
 
 async fn collect_risks(root: &Path) -> Result<Vec<String>> {
@@ -434,8 +446,9 @@ mod tests {
                 std::fs::set_permissions(&h, std::fs::Permissions::from_mode(0o755)).unwrap();
             }
         };
-        for n in ["post-checkout", "post-commit", "post-merge", "pre-push"] {
-            mk(n, &lfs_hook_text(n).unwrap());
+        // las dos variantes conocidas del texto (git-lfs ≤ 3.5 con `echo`, ≥ 3.6 con `printf`)
+        for (i, n) in ["post-checkout", "post-commit", "post-merge", "pre-push"].into_iter().enumerate() {
+            mk(n, &if i % 2 == 0 { lfs_hook_text(n).unwrap() } else { lfs_hook_text_printf(n).unwrap() });
         }
         forget_cache_for_tests(&root);
         ensure_trusted(&root).await.unwrap();
