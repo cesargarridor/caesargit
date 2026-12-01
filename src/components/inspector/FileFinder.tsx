@@ -3,6 +3,7 @@ import { History, Search } from "lucide-react";
 import { useRepoStore } from "../../store/useRepoStore";
 import { FileHistoryModal } from "./FileHistoryModal";
 
+import { tx } from "../../lib/i18n";
 /**
  * Búsqueda de archivo (⌘/Ctrl+⇧+H): escribe una ruta (o elige una sugerida) y pulsa Enter para su historial,
  * ⇧Enter para el blame. Se monta dentro de los paneles del inspector.
@@ -58,19 +59,19 @@ export default function FileFinder({ suggestions }: { suggestions: string[] }) {
                   else if (e.key === "ArrowUp") { e.preventDefault(); setIdx((i) => Math.max(i - 1, 0)); }
                   else if (e.key === "Enter") { e.preventDefault(); choose(list[idx] ?? q, e.shiftKey); }
                 }}
-                placeholder="Archivo para historial / blame (Enter = historial, ⇧Enter = blame)"
+                placeholder={tx("Archivo para historial / blame (Enter = historial, ⇧Enter = blame)")}
                 className="min-w-0 flex-1 bg-transparent font-mono text-xs outline-none"
               />
             </div>
             <div className="max-h-[40vh] overflow-y-auto py-1">
               {list.length === 0 && (
-                <div className="px-3 py-2 text-xs text-gray-500">{q.trim() ? "Enter para usar la ruta escrita." : "Escribe la ruta relativa de un archivo."}</div>
+                <div className="px-3 py-2 text-xs text-gray-500">{q.trim() ? tx("Enter para usar la ruta escrita.") : tx("Escribe la ruta relativa de un archivo.")}</div>
               )}
               {list.map((p, i) => (
                 <div key={p} onMouseEnter={() => setIdx(i)} onClick={() => choose(p, false)}
                   className={`flex cursor-pointer items-center gap-2 px-3 py-1 font-mono text-xs ${i === idx ? "bg-panel text-amber" : "text-gray-300"}`}>
                   <History size={12} /> <span className="min-w-0 flex-1 truncate">{p}</span>
-                  <button className="rounded border border-line px-1.5 text-[12px] text-gray-400 hover:text-amber" onClick={(e) => { e.stopPropagation(); choose(p, true); }}>Blame</button>
+                  <button className="rounded border border-line px-1.5 text-[12px] text-gray-400 hover:text-amber" onClick={(e) => { e.stopPropagation(); choose(p, true); }}>{tx("Blame")}</button>
                 </div>
               ))}
             </div>

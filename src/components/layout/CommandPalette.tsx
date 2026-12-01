@@ -5,6 +5,7 @@ import { useRepoStore } from "../../store/useRepoStore";
 import type { CommitNode } from "../../types/git";
 import { gitActions } from "./ActionToolbar";
 
+import { tx } from "../../lib/i18n";
 interface Item { id: string; group: string; label: string; hint?: string; icon: React.ReactNode; run: () => void }
 
 export function CommandPalette() {
@@ -71,10 +72,10 @@ export function CommandPalette() {
       act("refresh", "Refrescar", () => void s.refresh());
       act("close", "Cerrar pestaña", () => void s.closeTab(tab.info.id), "⌘W");
       for (const b of tab.branches.filter((x) => !x.isRemote))
-        out.push({ id: "b:" + b.name, group: "Ramas", label: b.name, hint: b.isHead ? "rama actual" : "checkout",
+        out.push({ id: "b:" + b.name, group: "Ramas", label: b.name, hint: b.isHead ? tx("rama actual") : "checkout",
           icon: <GitBranch size={13} />, run: () => void gitActions.checkout(b.name) });
       for (const b of tab.branches.filter((x) => x.isRemote && !x.name.endsWith("/HEAD")))
-        out.push({ id: "r:" + b.name, group: "Ramas", label: b.name, hint: "checkout tracking",
+        out.push({ id: "r:" + b.name, group: "Ramas", label: b.name, hint: tx("checkout tracking"),
           icon: <GitBranch size={13} className="text-gray-500" />, run: () => void s.act("checkout_remote_branch", { remoteBranch: b.name }) });
       for (const t of tab.tags)
         out.push({ id: "t:" + t.name, group: "Tags", label: t.name, hint: "checkout",
@@ -102,7 +103,7 @@ export function CommandPalette() {
       <div className="w-[620px] overflow-hidden rounded-lg border border-line bg-elev shadow-glow" onMouseDown={(e) => e.stopPropagation()}>
         <input
           ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)}
-          placeholder="Buscar commits (mensaje, hash, autor), ramas, tags o acciones…"
+          placeholder={tx("Buscar commits (mensaje, hash, autor), ramas, tags o acciones…")}
           className="w-full border-b border-line bg-transparent px-4 py-3 text-sm outline-none placeholder:text-gray-500"
           onKeyDown={(e) => {
             if (e.key === "Escape") setOpen(false);
@@ -112,7 +113,7 @@ export function CommandPalette() {
           }}
         />
         <div className="max-h-[50vh] overflow-y-auto py-1">
-          {items.length === 0 && <div className="px-4 py-6 text-center text-xs text-gray-500">Sin resultados</div>}
+          {items.length === 0 && <div className="px-4 py-6 text-center text-xs text-gray-500">{tx("Sin resultados")}</div>}
           {items.map((it, i) => (
             <div key={it.id} ref={(el) => { if (el && i === sel) el.scrollIntoView({ block: "nearest" }); }}>
               {(i === 0 || items[i - 1].group !== it.group) && (

@@ -11,14 +11,15 @@ import { Btn, Check as Chk, Modal, Select, inputCls } from "../tools/ui";
 import { SHORTCUT_GROUPS } from "../tools/shortcuts";
 import { KeyCaps } from "../tools/ShortcutsModal";
 
+import { tx, LANGS, getLang, setLang, type Lang } from "../../lib/i18n";
 type Section = "general" | "ui" | "tools" | "signing" | "updates" | "shortcuts";
 const NAV: { id: Section; label: string; icon: ReactNode }[] = [
-  { id: "general", label: "General", icon: <Settings size={14} /> },
-  { id: "ui", label: "UI Customization", icon: <Palette size={14} /> },
-  { id: "tools", label: "External Tools", icon: <Wrench size={14} /> },
-  { id: "signing", label: "Commit Signing", icon: <ShieldCheck size={14} /> },
-  { id: "updates", label: "Actualizaciones", icon: <Download size={14} /> },
-  { id: "shortcuts", label: "Atajos", icon: <Keyboard size={14} /> },
+  { id: "general", label: tx("General"), icon: <Settings size={14} /> },
+  { id: "ui", label: tx("UI Customization"), icon: <Palette size={14} /> },
+  { id: "tools", label: tx("External Tools"), icon: <Wrench size={14} /> },
+  { id: "signing", label: tx("Commit Signing"), icon: <ShieldCheck size={14} /> },
+  { id: "updates", label: tx("Actualizaciones"), icon: <Download size={14} /> },
+  { id: "shortcuts", label: tx("Atajos"), icon: <Keyboard size={14} /> },
 ];
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
@@ -36,11 +37,11 @@ const H = ({ children }: { children: ReactNode }) => <h3 className="mb-1 text-sm
 
 async function applyToRepo(entries: [string, string | null][]) {
   const st = useRepoStore.getState();
-  if (!st.activeId) { st.toast("Abre un repositorio para aplicar estos ajustes"); return; }
+  if (!st.activeId) { st.toast(tx("Abre un repositorio para aplicar estos ajustes")); return; }
   for (const [key, value] of entries) {
     if ((await st.act("set_repo_config", { key, value })) === undefined) return;
   }
-  st.toast("Aplicado al repositorio activo", "info");
+  st.toast(tx("Aplicado al repositorio activo"), "info");
 }
 
 export default function PreferencesModal({ onClose }: { onClose?: () => void }) {
@@ -53,8 +54,8 @@ export default function PreferencesModal({ onClose }: { onClose?: () => void }) 
   const hasRepo = useRepoStore((s) => s.activeId !== null);
 
   return (
-    <Modal title="Preferencias" icon={<Settings size={15} />} onClose={onClose} width={920}
-      footer={<><Btn small onClick={() => { p.reset(); setPrefs({ zoom: 100, defaultPull: "ff", autoFetchMinutes: 0 }); }}>Restablecer valores</Btn><Btn variant="primary" onClick={onClose}>Cerrar</Btn></>}>
+    <Modal title={tx("Preferencias")} icon={<Settings size={15} />} onClose={onClose} width={920}
+      footer={<><Btn small onClick={() => { p.reset(); setPrefs({ zoom: 100, defaultPull: "ff", autoFetchMinutes: 0 }); }}>{tx("Restablecer valores")}</Btn><Btn variant="primary" onClick={onClose}>{tx("Cerrar")}</Btn></>}>
       <div className="-m-4 flex h-[62vh]">
         <nav className="w-52 shrink-0 space-y-0.5 border-r border-line bg-panel p-2">
           {NAV.map((n) => (
@@ -67,27 +68,31 @@ export default function PreferencesModal({ onClose }: { onClose?: () => void }) 
         <div key={sec} className="min-w-0 flex-1 overflow-auto p-5 animate-fade-in">
           {sec === "general" && (
             <>
-              <H>General</H>
-              <Row label="Zoom de la interfaz" hint={`${zoom} %`}>
+              <H>{tx("General")}</H>
+              <Row label={tx("Idioma")} hint={tx("Se reinicia la interfaz; tus pestañas se mantienen.")}>
+                <Select value={getLang()} onChange={(v) => { if (v !== getLang()) setLang(v as Lang); }}
+                  options={LANGS.map((l) => ({ value: l.id, label: l.name }))} />
+              </Row>
+              <Row label={tx("Zoom de la interfaz")} hint={`${zoom} %`}>
                 <input type="range" min={ZOOM_MIN} max={ZOOM_MAX} step={10} value={zoom} onChange={(e) => setPrefs({ zoom: clampZoom(Number(e.target.value)) })} className="w-full accent-amber" />
               </Row>
-              <Row label="Auto-fetch" hint="Fetch periódico de los repositorios abiertos">
+              <Row label={tx("Auto-fetch")} hint={tx("Fetch periódico de los repositorios abiertos")}>
                 <Select value={String(autoFetchMinutes)} onChange={(v) => setPrefs({ autoFetchMinutes: Number(v) })}
-                  options={[0, 1, 2, 5, 10, 15, 30, 60].map((m) => ({ value: String(m), label: m === 0 ? "Desactivado" : `Cada ${m} min` }))} />
+                  options={[0, 1, 2, 5, 10, 15, 30, 60].map((m) => ({ value: String(m), label: m === 0 ? tx("Desactivado") : tx("Cada {0} min", m) }))} />
               </Row>
-              <Row label="Pull por defecto">
+              <Row label={tx("Pull por defecto")}>
                 <Select value={defaultPull} onChange={(v) => setPrefs({ defaultPull: v as PullMode })}
-                  options={[{ value: "ff", label: "Fast-forward si es posible" }, { value: "rebase", label: "Rebase" }, { value: "merge", label: "Merge" }]} />
+                  options={[{ value: "ff", label: tx("Fast-forward si es posible") }, { value: "rebase", label: tx("Rebase") }, { value: "merge", label: tx("Merge") }]} />
               </Row>
-              <Row label="Formato de fecha">
+              <Row label={tx("Formato de fecha")}>
                 <Select value={p.dateFormat} onChange={(v) => set({ dateFormat: v as ToolPrefs["dateFormat"] })}
-                  options={[{ value: "relative", label: "Relativa (hace 2 h)" }, { value: "short", label: "Local corta" }, { value: "iso", label: "ISO 8601" }]} />
+                  options={[{ value: "relative", label: tx("Relativa (hace 2 h)") }, { value: "short", label: tx("Local corta") }, { value: "iso", label: tx("ISO 8601") }]} />
               </Row>
-              <Row label="Rama por defecto" hint="Para repositorios nuevos (init.defaultBranch)">
+              <Row label={tx("Rama por defecto")} hint={tx("Para repositorios nuevos (init.defaultBranch)")}>
                 <input className={inputCls} value={p.defaultBranch} onChange={(e) => set({ defaultBranch: e.target.value })} />
               </Row>
-              <Row label="Fuente de la interfaz" hint="Vacío = Inter / sistema">
-                <input className={inputCls} value={p.uiFont} placeholder="Inter" onChange={(e) => set({ uiFont: e.target.value })} />
+              <Row label={tx("Fuente de la interfaz")} hint={tx("Vacío = Inter / sistema")}>
+                <input className={inputCls} value={p.uiFont} placeholder={tx("Inter")} onChange={(e) => set({ uiFont: e.target.value })} />
               </Row>
             </>
           )}
@@ -95,7 +100,7 @@ export default function PreferencesModal({ onClose }: { onClose?: () => void }) 
           {sec === "ui" && (
             <div className="space-y-6">
               <div>
-                <H>Tema</H>
+                <H>{tx("Tema")}</H>
                 <div className="mt-2 grid grid-cols-3 gap-3">
                   {THEMES.map((t) => {
                     const sel = t.id === themeId;
@@ -112,24 +117,24 @@ export default function PreferencesModal({ onClose }: { onClose?: () => void }) 
                 </div>
               </div>
               <div>
-                <H>Color de acento</H>
+                <H>{tx("Color de acento")}</H>
                 <div className="mt-2 flex items-center gap-3 text-xs text-gray-300">
-                  <input type="color" value={effAccent} onChange={(e) => setPrefs({ accent: e.target.value })} className="h-8 w-12 cursor-pointer rounded border border-line bg-transparent" aria-label="Acento personalizado" />
+                  <input type="color" value={effAccent} onChange={(e) => setPrefs({ accent: e.target.value })} className="h-8 w-12 cursor-pointer rounded border border-line bg-transparent" aria-label={tx("Acento personalizado")} />
                   <span className="font-mono text-gray-400">{effAccent}</span>
-                  {accent && <Btn small onClick={() => setPrefs({ accent: null })}>Restablecer al del tema</Btn>}
+                  {accent && <Btn small onClick={() => setPrefs({ accent: null })}>{tx("Restablecer al del tema")}</Btn>}
                 </div>
               </div>
               <div>
-                <H>Densidad y columnas</H>
-                <Row label="Densidad">
+                <H>{tx("Densidad y columnas")}</H>
+                <Row label={tx("Densidad")}>
                   <Select value={p.density} onChange={(v) => set({ density: v as ToolPrefs["density"] })}
-                    options={[{ value: "compact", label: "Compacta" }, { value: "normal", label: "Normal" }, { value: "comfortable", label: "Cómoda" }]} />
+                    options={[{ value: "compact", label: tx("Compacta") }, { value: "normal", label: tx("Normal") }, { value: "comfortable", label: tx("Cómoda") }]} />
                 </Row>
                 <div className="space-y-2 py-3">
-                  <div className="text-xs text-gray-200">Columnas del grafo</div>
-                  <Chk checked={p.showAuthor} onChange={(v) => set({ showAuthor: v })}>Autor</Chk>
-                  <Chk checked={p.showDate} onChange={(v) => set({ showDate: v })}>Fecha</Chk>
-                  <Chk checked={p.showSha} onChange={(v) => set({ showSha: v })}>SHA</Chk>
+                  <div className="text-xs text-gray-200">{tx("Columnas del grafo")}</div>
+                  <Chk checked={p.showAuthor} onChange={(v) => set({ showAuthor: v })}>{tx("Autor")}</Chk>
+                  <Chk checked={p.showDate} onChange={(v) => set({ showDate: v })}>{tx("Fecha")}</Chk>
+                  <Chk checked={p.showSha} onChange={(v) => set({ showSha: v })}>{tx("SHA")}</Chk>
                 </div>
               </div>
             </div>
@@ -137,27 +142,27 @@ export default function PreferencesModal({ onClose }: { onClose?: () => void }) 
 
           {sec === "tools" && (
             <>
-              <H>Herramientas externas</H>
-              <Row label="Editor de código" hint="Para «Abrir en editor»">
+              <H>{tx("Herramientas externas")}</H>
+              <Row label={tx("Editor de código")} hint={tx("Para «Abrir en editor»")}>
                 <Select value={p.editor} onChange={(v) => set({ editor: v })}
-                  options={[{ value: "", label: "Editor de texto del sistema" }, ...["code", "cursor", "windsurf", "zed", "subl", "idea", "webstorm", "pycharm"].map((e) => ({ value: e, label: e }))]} />
+                  options={[{ value: "", label: tx("Editor de texto del sistema") }, ...["code", "cursor", "windsurf", "zed", "subl", "idea", "webstorm", "pycharm"].map((e) => ({ value: e, label: e }))]} />
               </Row>
-              <Row label="Terminal" hint="Vacío = terminal del sistema">
-                <input className={inputCls} value={p.terminal} placeholder="Terminal del sistema" onChange={(e) => set({ terminal: e.target.value })} />
+              <Row label={tx("Terminal")} hint={tx("Vacío = terminal del sistema")}>
+                <input className={inputCls} value={p.terminal} placeholder={tx("Terminal del sistema")} onChange={(e) => set({ terminal: e.target.value })} />
               </Row>
-              <Row label="Herramienta de diff" hint="diff.tool de git (ej. vscode, meld)">
+              <Row label={tx("Herramienta de diff")} hint={tx("diff.tool de git (ej. vscode, meld)")}>
                 <input className={inputCls} value={p.diffTool} onChange={(e) => set({ diffTool: e.target.value })} />
               </Row>
-              <Row label="Herramienta de merge" hint="merge.tool de git">
+              <Row label={tx("Herramienta de merge")} hint={tx("merge.tool de git")}>
                 <input className={inputCls} value={p.mergeTool} onChange={(e) => set({ mergeTool: e.target.value })} />
               </Row>
-              <Row label="Ruta del ejecutable de git" hint="Vacío = git del PATH">
-                <input className={inputCls} value={p.gitPath} placeholder="git" onChange={(e) => set({ gitPath: e.target.value })} />
+              <Row label={tx("Ruta del ejecutable de git")} hint={tx("Vacío = git del PATH")}>
+                <input className={inputCls} value={p.gitPath} placeholder={tx("git")} onChange={(e) => set({ gitPath: e.target.value })} />
               </Row>
               <div className="pt-3">
-                <Btn disabled={!hasRepo} title={hasRepo ? undefined : "Abre un repositorio"}
+                <Btn disabled={!hasRepo} title={hasRepo ? undefined : tx("Abre un repositorio")}
                   onClick={() => void applyToRepo([["diff.tool", p.diffTool.trim() || null], ["merge.tool", p.mergeTool.trim() || null]])}>
-                  <PenTool size={12} /> Aplicar diff/merge al repositorio activo
+                  <PenTool size={12} /> {tx("Aplicar diff/merge al repositorio activo")}
                 </Btn>
               </div>
             </>
@@ -165,23 +170,23 @@ export default function PreferencesModal({ onClose }: { onClose?: () => void }) 
 
           {sec === "signing" && (
             <>
-              <H>Firma de commits (valores por defecto)</H>
-              <Row label="Firmar commits"><Chk checked={p.signCommits} onChange={(v) => set({ signCommits: v })}>commit.gpgsign</Chk></Row>
-              <Row label="Firmar tags"><Chk checked={p.signTags} onChange={(v) => set({ signTags: v })}>tag.gpgsign</Chk></Row>
-              <Row label="Formato">
+              <H>{tx("Firma de commits (valores por defecto)")}</H>
+              <Row label={tx("Firmar commits")}><Chk checked={p.signCommits} onChange={(v) => set({ signCommits: v })}>{tx("commit.gpgsign")}</Chk></Row>
+              <Row label={tx("Firmar tags")}><Chk checked={p.signTags} onChange={(v) => set({ signTags: v })}>{tx("tag.gpgsign")}</Chk></Row>
+              <Row label={tx("Formato")}>
                 <Select value={p.gpgFormat} onChange={(v) => set({ gpgFormat: v as ToolPrefs["gpgFormat"] })}
-                  options={[{ value: "openpgp", label: "GPG (openpgp)" }, { value: "ssh", label: "SSH" }, { value: "x509", label: "x509" }]} />
+                  options={[{ value: "openpgp", label: tx("GPG (openpgp)") }, { value: "ssh", label: "SSH" }, { value: "x509", label: "x509" }]} />
               </Row>
-              <Row label="Clave de firma" hint="ID GPG o ruta de clave pública SSH">
+              <Row label={tx("Clave de firma")} hint={tx("ID GPG o ruta de clave pública SSH")}>
                 <input className={inputCls} value={p.signingKey} onChange={(e) => set({ signingKey: e.target.value })} />
               </Row>
               <div className="pt-3">
-                <Btn disabled={!hasRepo} title={hasRepo ? undefined : "Abre un repositorio"}
+                <Btn disabled={!hasRepo} title={hasRepo ? undefined : tx("Abre un repositorio")}
                   onClick={() => void applyToRepo([
                     ["commit.gpgsign", String(p.signCommits)], ["tag.gpgsign", String(p.signTags)], ["gpg.format", p.gpgFormat],
                     ["user.signingkey", p.signingKey.trim() || null],
                   ])}>
-                  <ShieldCheck size={12} /> Aplicar al repositorio activo
+                  <ShieldCheck size={12} /> {tx("Aplicar al repositorio activo")}
                 </Btn>
               </div>
             </>
@@ -189,38 +194,38 @@ export default function PreferencesModal({ onClose }: { onClose?: () => void }) 
 
           {sec === "updates" && (
             <div className="space-y-3 text-xs text-gray-300">
-              <H>Actualizaciones</H>
+              <H>{tx("Actualizaciones")}</H>
               <div className="flex items-center gap-3">
-                <span>Versión actual <span className="font-mono text-gray-100">{up.current || "—"}</span></span>
+                <span>{tx("Versión actual")} <span className="font-mono text-gray-100">{up.current || "—"}</span></span>
                 <button disabled={up.checking || up.installing} onClick={() => void up.check(true)}
                   className="ml-auto flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1 hover:bg-line disabled:opacity-40">
-                  {up.checking ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />} Buscar actualizaciones
+                  {up.checking ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />} {tx("Buscar actualizaciones")}
                 </button>
               </div>
               {up.available && (
                 <div className="rounded-md border border-amber/40 bg-amber/10 p-3 animate-fade-in">
-                  <div className="font-semibold text-gray-100">Nueva versión {up.available.version}</div>
+                  <div className="font-semibold text-gray-100">{tx("Nueva versión")} {up.available.version}</div>
                   {up.available.notes && <pre className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap font-sans text-gray-400">{up.available.notes}</pre>}
                   <div className="mt-2 flex items-center gap-2">
                     <button disabled={up.installing} onClick={() => void up.install()}
                       className="flex items-center gap-1.5 rounded-md bg-amber px-3 py-1 font-semibold text-onacc hover:bg-amber-hover disabled:opacity-60">
                       {up.installing ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />}
-                      {up.installing ? `Instalando${up.progress != null ? ` ${up.progress}%` : "…"}` : "Instalar y reiniciar"}
+                      {up.installing ? tx("Instalando{0}", up.progress != null ? ` ${up.progress}%` : "…") : tx("Instalar y reiniciar")}
                     </button>
-                    {!up.installing && <button className="rounded-md px-3 py-1 hover:bg-line" onClick={up.dismiss}>Más tarde</button>}
+                    {!up.installing && <button className="rounded-md px-3 py-1 hover:bg-line" onClick={up.dismiss}>{tx("Más tarde")}</button>}
                   </div>
                   {up.installing && up.progress != null && <div className="mt-2 h-1 overflow-hidden rounded bg-line"><div className="h-full bg-amber transition-all" style={{ width: `${up.progress}%` }} /></div>}
                 </div>
               )}
-              {!up.available && !up.checking && !up.error && <div className="text-gray-500">Estás al día.</div>}
+              {!up.available && !up.checking && !up.error && <div className="text-gray-500">{tx("Estás al día.")}</div>}
               {up.error && <div className="text-git-deleted">{up.error}</div>}
-              <Chk checked={checkUpdates} onChange={(v) => setPrefs({ checkUpdates: v })}>Comprobar actualizaciones automáticamente</Chk>
+              <Chk checked={checkUpdates} onChange={(v) => setPrefs({ checkUpdates: v })}>{tx("Comprobar actualizaciones automáticamente")}</Chk>
             </div>
           )}
 
           {sec === "shortcuts" && (
             <div className="space-y-5">
-              <H>Atajos de teclado</H>
+              <H>{tx("Atajos de teclado")}</H>
               {SHORTCUT_GROUPS.map((g) => (
                 <section key={g.title}>
                   <h4 className="mb-1.5 text-[12px] font-semibold uppercase tracking-wider text-gray-500">{g.title}</h4>

@@ -2,6 +2,7 @@ import React, { useEffect } from "react";
 import { ArrowDownToLine } from "lucide-react";
 import { checkUpdatesEnabled, useUpdater } from "../../lib/updater";
 
+import { tx } from "../../lib/i18n";
 /** Actualizaciones automáticas: a los 3 s de abrir y cada 6 h busca una versión nueva y PREGUNTA
  *  «Actualizar ahora / Más tarde». Nunca instala por su cuenta. */
 const UpdatePrompt: React.FC = () => {
@@ -25,12 +26,12 @@ const UpdatePrompt: React.FC = () => {
 
   return (
     <div className="fixed bottom-4 right-4 z-50 w-80 rounded-lg border border-line bg-elev p-3 shadow-glow animate-[fadeIn_.25s_ease-out]">
-      <style>{`@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}`}</style>
+      <style>{tx("@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}")}</style>
       <div className="flex items-start gap-2">
         <ArrowDownToLine size={16} className="mt-0.5 shrink-0 text-amber" />
         <div className="min-w-0 flex-1 text-sm">
           <div className="font-medium text-neutral-100">
-            {installing ? "Instalando actualización…" : `CaesarGit ${available?.version} disponible`}
+            {installing ? tx("Instalando actualización…") : tx("CaesarGit {0} disponible", available?.version)}
           </div>
           {!installing && available?.notes && (
             <p className="mt-1 line-clamp-4 whitespace-pre-line text-xs text-neutral-400">{available.notes}</p>
@@ -46,13 +47,13 @@ const UpdatePrompt: React.FC = () => {
       {!installing && (
         <div className="mt-3 flex justify-end gap-2">
           <button onClick={dismiss} className="rounded px-2.5 py-1 text-xs text-neutral-400 hover:text-neutral-100">
-            Más tarde
+            {tx("Más tarde")}
           </button>
           <button
             onClick={() => void install()}
             className="rounded bg-amber px-2.5 py-1 text-xs font-medium text-onacc hover:bg-amber-hover"
           >
-            Actualizar ahora
+            {tx("Actualizar ahora")}
           </button>
         </div>
       )}

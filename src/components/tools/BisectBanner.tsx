@@ -4,6 +4,7 @@ import { useRepoStore } from "../../store/useRepoStore";
 import { Btn, rd, shortSha, useRepoPath } from "./ui";
 import type { BisectStatus } from "./types";
 
+import { tx } from "../../lib/i18n";
 /** Evento para forzar la relectura (p. ej. tras `bisect_start`). */
 export const BISECT_CHANGED_EVENT = "caesargit:bisect-changed";
 
@@ -46,25 +47,25 @@ export default function BisectBanner() {
       <Bug size={14} className="shrink-0 text-amber" />
       <div className="min-w-0 flex-1">
         {done ? (
-          <span className="text-gray-100">Bisect terminado. Primer commit malo: <span className="font-mono font-semibold text-amber">{shortSha(st.firstBad!)}</span></span>
+          <span className="text-gray-100">{tx("Bisect terminado. Primer commit malo:")} <span className="font-mono font-semibold text-amber">{shortSha(st.firstBad!)}</span></span>
         ) : (
           <span className="text-gray-100">
-            Bisect en curso{st.current && <> · probando <span className="font-mono text-amber">{shortSha(st.current)}</span></>}
-            {st.remaining != null && <span className="text-gray-400"> · {st.remaining} candidatos{steps > 0 && ` (~${steps} pasos)`}</span>}
+            {tx("Bisect en curso")}{st.current && <> {tx("· probando")} <span className="font-mono text-amber">{shortSha(st.current)}</span></>}
+            {st.remaining != null && <span className="text-gray-400"> · {st.remaining} {tx("candidatos")}{steps > 0 && tx(" (~{0} pasos)", steps)}</span>}
           </span>
         )}
-        <div className="mt-1 h-1 overflow-hidden rounded bg-line" title={`${st.log.length} marcas`}>
+        <div className="mt-1 h-1 overflow-hidden rounded bg-line" title={tx("{0} marcas", st.log.length)}>
           <div className="h-full bg-amber transition-all duration-500" style={{ width: done ? "100%" : `${Math.min(95, st.log.length * 12)}%` }} />
         </div>
       </div>
       {!done && (
         <>
-          <Btn small disabled={busy} onClick={() => mark("good")}><Check size={11} className="text-git-added" /> Good</Btn>
-          <Btn small disabled={busy} onClick={() => mark("bad")}><X size={11} className="text-git-deleted" /> Bad</Btn>
-          <Btn small disabled={busy} onClick={() => mark("skip")}><SkipForward size={11} /> Skip</Btn>
+          <Btn small disabled={busy} onClick={() => mark("good")}><Check size={11} className="text-git-added" /> {tx("Good")}</Btn>
+          <Btn small disabled={busy} onClick={() => mark("bad")}><X size={11} className="text-git-deleted" /> {tx("Bad")}</Btn>
+          <Btn small disabled={busy} onClick={() => mark("skip")}><SkipForward size={11} /> {tx("Skip")}</Btn>
         </>
       )}
-      <Btn small variant={done ? "primary" : "ghost"} disabled={busy} onClick={reset}>Reset</Btn>
+      <Btn small variant={done ? "primary" : "ghost"} disabled={busy} onClick={reset}>{tx("Reset")}</Btn>
     </div>
   );
 }

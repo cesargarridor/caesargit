@@ -7,6 +7,7 @@ import type {
 } from "../types/git";
 import { getRepoPrefs, usePrefs, type RepoPrefs } from "./usePrefs";
 
+import { tx } from "../lib/i18n";
 export const PAGE_SIZE = 300;
 const RECENTS_KEY = "caesargit.recents";
 
@@ -115,7 +116,9 @@ interface RepoState {
   setRepoPrefs: (patch: Partial<RepoPrefs>) => void;
 
   activeTab: () => RepoTab | null;
-  openRepo: (path: string, asked?: boolean) => Promise<void>;
+  openRepo: (path: string, asked?: boolean, quiet?: boolean) => Promise<void>;
+  /** Reabre las pestañas que había abiertas al cerrar la app (también tras actualizar). */
+  restoreSession: () => Promise<void>;
   /** pregunta de confianza al abrir un repo (null = ninguna) */
   trustAsk: { message: string; resolve: (v: TrustChoice) => void } | null;
   askTrust: (message: string) => Promise<TrustChoice>;
@@ -226,6 +229,19 @@ function loadRecents(): string[] {
   }
 }
 
+const SESSION_KEY = "caesargit-session";
+let sessionRestored = false;
+const samePath = (a: string, b: string) => a.replaceAll("\\", "/").toLowerCase() === b.replaceAll("\\", "/").toLowerCase();
+function loadSession(): { paths: string[]; active: string | null } {
+  try {
+    const j = JSON.parse(localStorage.getItem(SESSION_KEY) ?? "{}") as { paths?: unknown; active?: unknown };
+    const paths = Array.isArray(j.paths) ? j.paths.filter((x): x is string => typeof x === "string").slice(0, 30) : [];
+    return { paths, active: typeof j.active === "string" ? j.active : null };
+  } catch {
+    return { paths: [], active: null };
+  }
+}
+
 let toastSeq = 0;
 const autoSelected = new Set<string>();
 const refreshTokens = new Map<string, number>();
@@ -289,7 +305,7 @@ export const useRepoStore = create<RepoState>((set, get) => {
       a?.resolve(v);
     },
 
-    openRepo: async (path, asked = false) => {
+    openRepo: async (path, asked = false, quiet = false) => {
       try {
         const info = await invoke<RepoInfo>("open_repo", { path });
         const existing = get().tabs.find((t) => t.info.id === info.id);
@@ -321,15 +337,24 @@ export const useRepoStore = create<RepoState>((set, get) => {
             pushToast(toAppError(e2).message);
             return;
           }
-          await get().openRepo(path, true);
+          await get().openRepo(path, true, quiet);
           return;
         }
-        pushToast(err.message);
+        if (!quiet) pushToast(err.message);
       }
     },
 
+    restoreSession: async () => {
+      if (sessionRestored) return;
+      sessionRestored = true;
+      const saved = loadSession();
+      for (const p of saved.paths) await get().openRepo(p, false, true);
+      const t = saved.active ? get().tabs.find((x) => samePath(x.info.path, saved.active as string)) : undefined;
+      if (t) get().setActive(t.info.id);
+    },
+
     pickAndOpen: async () => {
-      const picked = await openDialog({ directory: true, multiple: false, title: "Abrir repositorio" });
+      const picked = await openDialog({ directory: true, multiple: false, title: tx("Abrir repositorio") });
       if (typeof picked === "string") await get().openRepo(picked);
     },
 
@@ -400,11 +425,11 @@ export const useRepoStore = create<RepoState>((set, get) => {
 
     undo: async () => {
       const label = await get().act<string>("undo_action");
-      if (label !== undefined) pushToast(`Deshecho: ${label}`, "info");
+      if (label !== undefined) pushToast(tx("Deshecho: {0}", label), "info");
     },
     redo: async () => {
       const label = await get().act<string>("redo_action");
-      if (label !== undefined) pushToast(`Rehecho: ${label}`, "info");
+      if (label !== undefined) pushToast(tx("Rehecho: {0}", label), "info");
     },
 
     setGraphFilter: (patch) => {
@@ -549,7 +574,7 @@ export const useRepoStore = create<RepoState>((set, get) => {
 
     run: async <T,>(cmd: string, args: Record<string, unknown> = {}) => {
       const tab = activeOf();
-      if (!tab) throw { code: "not_a_repo", message: "No hay repositorio activo" } satisfies AppError;
+      if (!tab) throw { code: "not_a_repo", message: tx("No hay repositorio activo") } satisfies AppError;
       const id = tab.info.id;
       const write = !READ_ONLY.test(cmd);
       if (write) patchTab(id, (t) => ({ busy: t.busy + 1 }));
@@ -597,7 +622,7 @@ export const useRepoStore = create<RepoState>((set, get) => {
         set({
           dialog: {
             title: o.title, message: o.message, fields: o.fields,
-            confirmLabel: o.confirmLabel ?? "Aceptar", danger: o.danger ?? false, resolve,
+            confirmLabel: o.confirmLabel ?? tx("Aceptar"), danger: o.danger ?? false, resolve,
           },
         });
       }),
@@ -614,4 +639,16 @@ export const useRepoStore = create<RepoState>((set, get) => {
     toast: pushToast,
     dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
   };
+});
+
+// Guarda qué repos hay abiertos (y cuál está activo) para reabrirlos al arrancar o tras actualizar la app.
+// No escribe hasta que se haya intentado restaurar, para no borrar la sesión guardada al arrancar vacío.
+useRepoStore.subscribe((st) => {
+  if (!sessionRestored) return;
+  try {
+    const active = st.tabs.find((t) => t.info.id === st.activeId)?.info.path ?? null;
+    localStorage.setItem(SESSION_KEY, JSON.stringify({ paths: st.tabs.map((t) => t.info.path), active }));
+  } catch {
+    /* sin almacenamiento */
+  }
 });

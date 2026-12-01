@@ -6,6 +6,7 @@ import type { CommitNode, DiffFile } from "../../types/git";
 import DiffViewer from "./DiffViewer";
 import { diffArgs, useDiffPrefs } from "./fileUtils";
 
+import { tx } from "../../lib/i18n";
 /** Historial de un archivo (`--follow`): lista de versiones + diff de cada una. Clic en SHA salta al commit. */
 export function FileHistoryModal({ path, onClose }: { path: string; onClose: () => void }) {
   const run = useRepoStore((s) => s.run);
@@ -75,25 +76,25 @@ export function FileHistoryModal({ path, onClose }: { path: string; onClose: () 
       <div className="flex h-[82vh] w-[min(1200px,94vw)] flex-col rounded-lg border border-line bg-elev shadow-2xl animate-pop-in" onMouseDown={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2 border-b border-line px-3 py-2 text-sm">
           <History size={14} className="text-amber" />
-          <span className="min-w-0 flex-1 truncate font-mono text-xs" title={path}>File History · {path}</span>
-          {items && <span className="text-xs text-gray-500">{items.length} versiones (--follow)</span>}
+          <span className="min-w-0 flex-1 truncate font-mono text-xs" title={path}>{tx("File History ·")} {path}</span>
+          {items && <span className="text-xs text-gray-500">{items.length} {tx("versiones (--follow)")}</span>}
           <button onClick={onClose} className="text-gray-400 hover:text-amber"><X size={14} /></button>
         </div>
         <div className="flex min-h-0 flex-1">
           <div className="flex w-[340px] shrink-0 flex-col border-r border-line">
             <div className="flex items-center gap-1 border-b border-line px-2 py-1">
               <Search size={12} className="text-gray-500" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filtrar por mensaje, autor, sha" className="min-w-0 flex-1 bg-transparent text-xs outline-none" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tx("Filtrar por mensaje, autor, sha")} className="min-w-0 flex-1 bg-transparent text-xs outline-none" />
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
               {items === null && <DiffSkeleton />}
-              {items?.length === 0 && <div className="p-4 text-xs text-gray-500">Sin historial.</div>}
+              {items?.length === 0 && <div className="p-4 text-xs text-gray-500">{tx("Sin historial.")}</div>}
               {visible.map(({ c, i }) => (
                 <div key={c.sha} onClick={() => setSel(i)}
                   className={`cursor-pointer border-b border-line/50 px-3 py-1.5 text-xs hover:bg-panel ${sel === i ? "bg-panel shadow-glow" : ""}`}>
                   <div className="truncate text-gray-200">{c.subject}</div>
                   <div className="flex items-center gap-2 text-[13px] text-gray-500">
-                    <button className="font-mono text-amber hover:underline" title="Ir al commit" onClick={(e) => { e.stopPropagation(); goto(c.sha); }}>{c.shortSha}</button>
+                    <button className="font-mono text-amber hover:underline" title={tx("Ir al commit")} onClick={(e) => { e.stopPropagation(); goto(c.sha); }}>{c.shortSha}</button>
                     <span className="min-w-0 flex-1 truncate">{c.authorName}</span>
                     <span>{new Date(c.authorDate * 1000).toLocaleDateString()}</span>
                   </div>
@@ -108,13 +109,13 @@ export function FileHistoryModal({ path, onClose }: { path: string; onClose: () 
                 <span className="flex-1 truncate text-gray-300">{items[sel].subject}</span>
                 <button className="rounded border border-line px-2 py-0.5 text-gray-300 hover:border-amber hover:text-amber"
                   onClick={() => { const sha = items[sel].sha; onClose(); setModal({ kind: "blame", path: names.current[sel] ?? path, rev: sha }); }}>
-                  Blame en esta versión
+                  {tx("Blame en esta versión")}
                 </button>
-                <button className="rounded border border-line px-2 py-0.5 text-gray-300 hover:border-amber hover:text-amber" onClick={() => goto(items[sel].sha)}>Ir al commit</button>
+                <button className="rounded border border-line px-2 py-0.5 text-gray-300 hover:border-amber hover:text-amber" onClick={() => goto(items[sel].sha)}>{tx("Ir al commit")}</button>
               </div>
             )}
             <div className="min-h-0 flex-1">
-              {loading && !diff ? <DiffSkeleton /> : diff ? <DiffViewer diff={diff} context="commit" rev={items?.[sel]?.sha} /> : <div className="p-4 text-xs text-gray-500">Selecciona una versión.</div>}
+              {loading && !diff ? <DiffSkeleton /> : diff ? <DiffViewer diff={diff} context="commit" rev={items?.[sel]?.sha} /> : <div className="p-4 text-xs text-gray-500">{tx("Selecciona una versión.")}</div>}
             </div>
           </div>
         </div>

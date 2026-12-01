@@ -11,6 +11,7 @@ import { graphiteHighlight, graphiteTheme, langFor, useEditorDark } from "../ins
 import { OperationBanner } from "../inspector/WipPanel";
 import { DiffSkeleton } from "../layout/Visuals";
 
+import { tx } from "../../lib/i18n";
 interface Props {
   path: string;
   onClose?: () => void;
@@ -137,8 +138,8 @@ function SidePane(props: {
             <div key={i} className={`my-1 border-l-2 ${border} ${on ? bg : ""}`}>
               <label className="flex cursor-pointer items-center gap-2 px-3 py-0.5 font-sans text-[13px] text-gray-300">
                 <input type="checkbox" className="accent-amber" checked={on} onChange={() => props.onToggle(s.idx)} />
-                <span>Conflicto {s.idx + 1}</span>
-                <span className="text-gray-500">{lines.length} línea{lines.length === 1 ? "" : "s"}</span>
+                <span>{tx("Conflicto")} {s.idx + 1}</span>
+                <span className="text-gray-500">{lines.length} {tx("línea")}{lines.length === 1 ? "" : "s"}</span>
               </label>
               <pre className="m-0 whitespace-pre px-3 text-gray-200">{lines.join("\n") || " "}</pre>
             </div>
@@ -226,7 +227,7 @@ export default function ThreeWayResolver({ path: initialPath, onClose }: Props) 
 
   const applyChoices = async (next: Choice[]) => {
     if (dirty) {
-      const ok = await confirm({ title: "Output editado", message: "Cambiar la selección regenerará el Output y perderá tus ediciones manuales.", confirmLabel: "Regenerar", danger: true });
+      const ok = await confirm({ title: tx("Output editado"), message: tx("Cambiar la selección regenerará el Output y perderá tus ediciones manuales."), confirmLabel: tx("Regenerar"), danger: true });
       if (!ok) return;
     }
     setChoices(next);
@@ -241,7 +242,7 @@ export default function ThreeWayResolver({ path: initialPath, onClose }: Props) 
   const switchFile = async (p: string) => {
     if (p === path) return;
     if (dirty) {
-      const ok = await confirm({ title: "Cambios sin guardar", message: "Se perderán las ediciones del Output de este archivo.", confirmLabel: "Descartar", danger: true });
+      const ok = await confirm({ title: tx("Cambios sin guardar"), message: tx("Se perderán las ediciones del Output de este archivo."), confirmLabel: tx("Descartar"), danger: true });
       if (!ok) return;
     }
     setPath(p);
@@ -258,10 +259,10 @@ export default function ThreeWayResolver({ path: initialPath, onClose }: Props) 
     setSaving(true);
     const r = await act("write_file", { path, content: content() });
     setSaving(false);
-    if (r !== undefined) { setDirty(false); toast("Guardado (aún sin marcar como resuelto)", "info"); }
+    if (r !== undefined) { setDirty(false); toast(tx("Guardado (aún sin marcar como resuelto)"), "info"); }
   };
   const markResolved = async () => {
-    if (parseBlocks(content()).length > 0) { toast("Quedan marcadores de conflicto sin resolver"); return; }
+    if (parseBlocks(content()).length > 0) { toast(tx("Quedan marcadores de conflicto sin resolver")); return; }
     setSaving(true);
     const r = await act("resolve_conflict", { path, content: content() });
     setSaving(false);
@@ -289,24 +290,24 @@ export default function ThreeWayResolver({ path: initialPath, onClose }: Props) 
     <div className="fixed inset-0 z-50 flex flex-col bg-app pt-[var(--safe-top)]">
       <OperationBanner />
       <div className="flex items-center gap-2 border-b border-line bg-panel px-3 py-2 text-sm">
-        <span className="font-semibold text-amber">Resolver conflicto</span>
+        <span className="font-semibold text-amber">{tx("Resolver conflicto")}</span>
         <span className="min-w-0 flex-1 truncate font-mono text-xs text-gray-300">{path}</span>
         <span className={`text-xs ${remaining > 0 ? "text-git-conflict" : "text-git-added"}`}>
-          {remaining > 0 ? `${remaining} conflicto${remaining === 1 ? "" : "s"} restante${remaining === 1 ? "" : "s"}` : "Sin conflictos"}
+          {remaining > 0 ? tx("{0} conflicto{1} restante{2}", remaining, remaining === 1 ? "" : "s", remaining === 1 ? "" : "s") : tx("Sin conflictos")}
         </span>
         {nBlocks > 0 && (
           <>
-            <button onClick={() => setAll(true, false)} className={btn}>Todo Current</button>
-            <button onClick={() => setAll(false, true)} className={btn}>Todo Incoming</button>
-            <button onClick={() => setAll(true, true)} className={btn}>Todo ambos</button>
+            <button onClick={() => setAll(true, false)} className={btn}>{tx("Todo Current")}</button>
+            <button onClick={() => setAll(false, true)} className={btn}>{tx("Todo Incoming")}</button>
+            <button onClick={() => setAll(true, true)} className={btn}>{tx("Todo ambos")}</button>
           </>
         )}
         <button onClick={close} className="text-gray-400 hover:text-amber"><X size={16} /></button>
       </div>
       <div className="flex min-h-0 flex-1">
         <div className="w-56 shrink-0 overflow-y-auto border-r border-line bg-panel">
-          <div className="border-b border-line px-3 py-1 text-[13px] font-semibold tracking-wide text-gray-400">Conflicted files ({conflictFiles.length})</div>
-          {conflictFiles.length === 0 && <div className="p-3 text-xs text-git-added">Todo resuelto</div>}
+          <div className="border-b border-line px-3 py-1 text-[13px] font-semibold tracking-wide text-gray-400">{tx("Conflicted files (")}{conflictFiles.length})</div>
+          {conflictFiles.length === 0 && <div className="p-3 text-xs text-git-added">{tx("Todo resuelto")}</div>}
           {conflictFiles.map((f) => (
             <button key={f.path} onClick={() => void switchFile(f.path)} title={f.path}
               className={`flex w-full items-center gap-2 px-3 py-1 text-left text-xs hover:bg-elev ${f.path === path ? "bg-elev text-amber" : "text-gray-200"}`}>
@@ -324,24 +325,24 @@ export default function ThreeWayResolver({ path: initialPath, onClose }: Props) 
             {deletedOn ? (
               <>
                 <div>
-                  Este archivo fue <b>eliminado en {deletedOn === "ours" ? "Current (tu rama)" : "Incoming"}</b> y modificado en el otro lado.
+                  {tx("Este archivo fue")} <b>{tx("eliminado en")} {deletedOn === "ours" ? tx("Current (tu rama)") : tx("Incoming")}</b> {tx("y modificado en el otro lado.")}
                 </div>
                 <div className="flex gap-2">
                   <button className="rounded bg-amber px-3 py-1 text-xs font-semibold text-onacc hover:bg-amber-hover" onClick={() => void resolveSide(deletedOn === "ours" ? "theirs" : "ours")}>
-                    Mantener el archivo
+                    {tx("Mantener el archivo")}
                   </button>
                   <button className="rounded border border-git-deleted px-3 py-1 text-xs text-git-deleted hover:bg-git-deleted/10" onClick={() => void resolveSide(deletedOn)}>
-                    Borrar el archivo
+                    {tx("Borrar el archivo")}
                   </button>
                 </div>
               </>
             ) : (
               <>
-                <div>No hay marcadores de conflicto en este archivo ({code || "binario"}). Elige qué versión conservar.</div>
+                <div>{tx("No hay marcadores de conflicto en este archivo (")}{code || tx("binario")}{tx("). Elige qué versión conservar.")}</div>
                 <div className="flex gap-2">
-                  <button className={btn} onClick={() => void resolveSide("ours")}>Usar Current (ours)</button>
-                  <button className={btn} onClick={() => void resolveSide("theirs")}>Usar Incoming (theirs)</button>
-                  <button className={btn} onClick={async () => { if ((await act("resolve_conflict", { path, content: data.merged })) !== undefined) { const nx = conflictFiles.map((f) => f.path).filter((x) => x !== path)[0]; if (nx) setPath(nx); else close(); } }}>Marcar como resuelto (contenido actual)</button>
+                  <button className={btn} onClick={() => void resolveSide("ours")}>{tx("Usar Current (ours)")}</button>
+                  <button className={btn} onClick={() => void resolveSide("theirs")}>{tx("Usar Incoming (theirs)")}</button>
+                  <button className={btn} onClick={async () => { if ((await act("resolve_conflict", { path, content: data.merged })) !== undefined) { const nx = conflictFiles.map((f) => f.path).filter((x) => x !== path)[0]; if (nx) setPath(nx); else close(); } }}>{tx("Marcar como resuelto (contenido actual)")}</button>
                 </div>
               </>
             )}
@@ -349,20 +350,20 @@ export default function ThreeWayResolver({ path: initialPath, onClose }: Props) 
         ) : (
           <div className="grid min-h-0 min-w-0 flex-1 grid-rows-2 gap-px bg-line">
             <div className="grid min-h-0 grid-cols-2 gap-px">
-              <SidePane title="Current (HEAD)" tone="ours" segs={segs} choices={choices} onToggle={(i) => toggle(i, "ours")} />
-              <SidePane title="Incoming" tone="theirs" segs={segs} choices={choices} onToggle={(i) => toggle(i, "theirs")} />
+              <SidePane title={tx("Current (HEAD)")} tone="ours" segs={segs} choices={choices} onToggle={(i) => toggle(i, "ours")} />
+              <SidePane title={tx("Incoming")} tone="theirs" segs={segs} choices={choices} onToggle={(i) => toggle(i, "theirs")} />
             </div>
             <div className="flex min-h-0 flex-col bg-app">
               <div className="flex items-center gap-2 bg-panel px-3 py-1 text-xs">
-                <span className="font-semibold text-amber">Output (editable){dirty ? " *" : ""}</span>
+                <span className="font-semibold text-amber">{tx("Output (editable)")}{dirty ? " *" : ""}</span>
                 <span className="flex-1" />
-                <button onClick={() => void saveOnly()} disabled={saving} className={`${btn} flex items-center gap-1`}><Save size={12} /> Save</button>
+                <button onClick={() => void saveOnly()} disabled={saving} className={`${btn} flex items-center gap-1`}><Save size={12} /> {tx("Save")}</button>
                 <button
                   onClick={() => void markResolved()}
                   disabled={saving || remaining > 0}
                   className="flex items-center gap-1 rounded bg-amber px-3 py-0.5 font-semibold text-onacc hover:bg-amber-hover disabled:opacity-40"
                 >
-                  <Check size={13} /> Mark resolved
+                  <Check size={13} /> {tx("Mark resolved")}
                 </button>
               </div>
               <div ref={resultEl} className="min-h-0 flex-1 overflow-auto" />

@@ -5,6 +5,7 @@ import { useRepoStore } from "../../store/useRepoStore";
 import { Btn, ErrorBox, Field, Modal, Select, errMsg, inputCls, rd, useLoad } from "./ui";
 import type { InitTemplates, ToolProps } from "./types";
 
+import { tx } from "../../lib/i18n";
 export default function InitModal({ onClose }: ToolProps) {
   const [path, setPath] = useState("");
   const [branch, setBranch] = useState("main");
@@ -15,7 +16,7 @@ export default function InitModal({ onClose }: ToolProps) {
   const tpl = useLoad<InitTemplates>(() => rd("init_templates"), []);
 
   const pick = async () => {
-    const p = await openDialog({ directory: true, multiple: false, title: "Carpeta del nuevo repositorio" });
+    const p = await openDialog({ directory: true, multiple: false, title: tx("Carpeta del nuevo repositorio") });
     if (typeof p === "string") setPath(p);
   };
   const go = async () => {
@@ -35,18 +36,18 @@ export default function InitModal({ onClose }: ToolProps) {
   const opts = (xs: string[] | undefined, none: string) => [{ value: "", label: none }, ...(xs ?? []).map((x) => ({ value: x, label: x }))];
 
   return (
-    <Modal title="Inicializar repositorio" icon={<FolderPlus size={15} />} onClose={busy ? undefined : onClose} width={500}
-      footer={<><Btn onClick={onClose} disabled={busy}>Cancelar</Btn><Btn variant="primary" onClick={go} busy={busy} disabled={!path.trim()}>Inicializar</Btn></>}>
-      <Field label="Carpeta">
+    <Modal title={tx("Inicializar repositorio")} icon={<FolderPlus size={15} />} onClose={busy ? undefined : onClose} width={500}
+      footer={<><Btn onClick={onClose} disabled={busy}>{tx("Cancelar")}</Btn><Btn variant="primary" onClick={go} busy={busy} disabled={!path.trim()}>{tx("Inicializar")}</Btn></>}>
+      <Field label={tx("Carpeta")}>
         <div className="flex gap-2">
-          <input autoFocus className={inputCls} value={path} onChange={(e) => setPath(e.target.value)} placeholder="Elige o escribe una carpeta" />
-          <Btn onClick={pick}><FolderOpen size={13} /> Examinar</Btn>
+          <input autoFocus className={inputCls} value={path} onChange={(e) => setPath(e.target.value)} placeholder={tx("Elige o escribe una carpeta")} />
+          <Btn onClick={pick}><FolderOpen size={13} /> {tx("Examinar")}</Btn>
         </div>
       </Field>
-      <Field label="Rama inicial"><input className={inputCls} value={branch} onChange={(e) => setBranch(e.target.value)} /></Field>
+      <Field label={tx("Rama inicial")}><input className={inputCls} value={branch} onChange={(e) => setBranch(e.target.value)} /></Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Plantilla .gitignore"><Select value={ignore} onChange={setIgnore} options={opts(tpl.data?.gitignore, "Ninguna")} /></Field>
-        <Field label="Licencia"><Select value={license} onChange={setLicense} options={opts(tpl.data?.licenses, "Ninguna")} /></Field>
+        <Field label={tx("Plantilla .gitignore")}><Select value={ignore} onChange={setIgnore} options={opts(tpl.data?.gitignore, "Ninguna")} /></Field>
+        <Field label={tx("Licencia")}><Select value={license} onChange={setLicense} options={opts(tpl.data?.licenses, "Ninguna")} /></Field>
       </div>
       {error && <ErrorBox>{error}</ErrorBox>}
     </Modal>

@@ -3,6 +3,7 @@ import { Loader2, X } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { useRepoStore } from "../../store/useRepoStore";
 
+import { tx } from "../../lib/i18n";
 /** Ruta del repo activo (o null). */
 export function useRepoPath(): string | null {
   return useRepoStore((s) => s.tabs.find((t) => t.info.id === s.activeId)?.info.path ?? null);
@@ -30,7 +31,7 @@ export function Modal({
         <div className="flex items-center gap-2 border-b border-line px-4 py-3">
           {icon && <span className="text-amber">{icon}</span>}
           <h2 className="text-sm font-semibold text-gray-100">{title}</h2>
-          <button onClick={() => onClose?.()} className="ml-auto text-gray-400 transition hover:text-amber" aria-label="Cerrar"><X size={15} /></button>
+          <button onClick={() => onClose?.()} className="ml-auto text-gray-400 transition hover:text-amber" aria-label={tx("Cerrar")}><X size={15} /></button>
         </div>
         <div className="min-h-0 flex-1 space-y-3 overflow-auto p-4 text-xs text-gray-300">{children}</div>
         {footer && <div className="flex items-center justify-end gap-2 border-t border-line px-4 py-3">{footer}</div>}
@@ -85,7 +86,7 @@ export function SectionTitle({ children }: { children: ReactNode }) {
 }
 
 export function Spinner({ label }: { label?: string }) {
-  return <div className="flex items-center gap-2 py-6 text-gray-500"><Loader2 size={14} className="animate-spin" />{label ?? "Cargando…"}</div>;
+  return <div className="flex items-center gap-2 py-6 text-gray-500"><Loader2 size={14} className="animate-spin" />{label ?? tx("Cargando…")}</div>;
 }
 
 export function Empty({ children }: { children: ReactNode }) {

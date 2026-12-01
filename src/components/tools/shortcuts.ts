@@ -1,3 +1,4 @@
+import { tx } from "../../lib/i18n";
 export interface ShortcutGroup { title: string; items: { keys: string; label: string }[] }
 
 export const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
@@ -12,54 +13,54 @@ export function fmtKeys(k: string): string {
 
 export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
-    title: "General",
+    title: tx("General"),
     items: [
-      { keys: "Mod+K", label: "Paleta de comandos" }, { keys: "Mod+P", label: "Paleta de comandos" },
-      { keys: "Mod+/", label: "Lista de atajos" }, { keys: "Mod+,", label: "Preferencias" },
-      { keys: "Mod+Shift+O", label: "Abrir repositorio" }, { keys: "Mod+O", label: "Abrir repositorio" },
-      { keys: "Esc", label: "Cerrar panel o diálogo" },
+      { keys: "Mod+K", label: tx("Paleta de comandos") }, { keys: "Mod+P", label: tx("Paleta de comandos") },
+      { keys: "Mod+/", label: tx("Lista de atajos") }, { keys: "Mod+,", label: tx("Preferencias") },
+      { keys: "Mod+Shift+O", label: tx("Abrir repositorio") }, { keys: "Mod+O", label: tx("Abrir repositorio") },
+      { keys: "Esc", label: tx("Cerrar panel o diálogo") },
     ],
   },
   {
-    title: "Pestañas",
+    title: tx("Pestañas"),
     items: [
-      { keys: "Mod+T", label: "Nueva pestaña" }, { keys: "Mod+W", label: "Cerrar pestaña" },
-      { keys: "Mod+1…9", label: "Ir a la pestaña N" }, { keys: "Ctrl+Tab", label: "Pestaña siguiente" },
-      { keys: "Ctrl+Shift+Tab", label: "Pestaña anterior" },
+      { keys: "Mod+T", label: tx("Nueva pestaña") }, { keys: "Mod+W", label: tx("Cerrar pestaña") },
+      { keys: "Mod+1…9", label: tx("Ir a la pestaña N") }, { keys: "Ctrl+Tab", label: tx("Pestaña siguiente") },
+      { keys: "Ctrl+Shift+Tab", label: tx("Pestaña anterior") },
     ],
   },
   {
-    title: "Ramas y red",
+    title: tx("Ramas y red"),
     items: [
-      { keys: "Mod+B", label: "Crear rama" }, { keys: "Mod+L", label: "Fetch all" },
-      { keys: "Mod+Z", label: "Deshacer última acción" }, { keys: "Mod+Shift+Z", label: "Rehacer" },
+      { keys: "Mod+B", label: tx("Crear rama") }, { keys: "Mod+L", label: tx("Fetch all") },
+      { keys: "Mod+Z", label: tx("Deshacer última acción") }, { keys: "Mod+Shift+Z", label: tx("Rehacer") },
     ],
   },
   {
-    title: "Commits y cambios",
+    title: tx("Commits y cambios"),
     items: [
-      { keys: "Mod+Enter", label: "Hacer commit" }, { keys: "Mod+Shift+Enter", label: "Stage all y commit" },
-      { keys: "Mod+Shift+M", label: "Foco en el mensaje de commit" },
-      { keys: "S", label: "Stage del archivo actual" }, { keys: "U", label: "Unstage del archivo actual" },
-      { keys: "Mod+Shift+S", label: "Stage de todo" }, { keys: "Mod+Shift+U", label: "Unstage de todo" },
-      { keys: "Mod+D", label: "Abrir en difftool externo" },
+      { keys: "Mod+Enter", label: tx("Hacer commit") }, { keys: "Mod+Shift+Enter", label: tx("Stage all y commit") },
+      { keys: "Mod+Shift+M", label: tx("Foco en el mensaje de commit") },
+      { keys: "S", label: tx("Stage del archivo actual") }, { keys: "U", label: tx("Unstage del archivo actual") },
+      { keys: "Mod+Shift+S", label: tx("Stage de todo") }, { keys: "Mod+Shift+U", label: tx("Unstage de todo") },
+      { keys: "Mod+D", label: tx("Abrir en difftool externo") },
     ],
   },
   {
-    title: "Navegación del grafo",
+    title: tx("Navegación del grafo"),
     items: [
-      { keys: "J", label: "Commit siguiente" }, { keys: "K", label: "Commit anterior" },
-      { keys: "H", label: "Panel izquierdo" }, { keys: "L", label: "Panel derecho" },
-      { keys: "Mod+Up", label: "Primer commit" }, { keys: "Mod+Down", label: "Último commit" },
-      { keys: "Mod+F", label: "Buscar commits" }, { keys: "Mod+Shift+H", label: "Buscar archivo (historial / blame)" },
+      { keys: "J", label: tx("Commit siguiente") }, { keys: "K", label: tx("Commit anterior") },
+      { keys: "H", label: tx("Panel izquierdo") }, { keys: "L", label: tx("Panel derecho") },
+      { keys: "Mod+Up", label: tx("Primer commit") }, { keys: "Mod+Down", label: tx("Último commit") },
+      { keys: "Mod+F", label: tx("Buscar commits") }, { keys: "Mod+Shift+H", label: tx("Buscar archivo (historial / blame)") },
     ],
   },
   {
-    title: "Vista",
+    title: tx("Vista"),
     items: [
-      { keys: "Mod+J", label: "Mostrar / ocultar panel izquierdo" }, { keys: "Mod+Alt+F", label: "Filtro del panel izquierdo" },
-      { keys: "Mod+Plus", label: "Aumentar zoom" }, { keys: "Mod+Minus", label: "Reducir zoom" }, { keys: "Mod+0", label: "Zoom 100 %" },
-      { keys: "Alt+T", label: "Abrir terminal" }, { keys: "Alt+O", label: "Abrir en el explorador de archivos" },
+      { keys: "Mod+J", label: tx("Mostrar / ocultar panel izquierdo") }, { keys: "Mod+Alt+F", label: tx("Filtro del panel izquierdo") },
+      { keys: "Mod+Plus", label: tx("Aumentar zoom") }, { keys: "Mod+Minus", label: tx("Reducir zoom") }, { keys: "Mod+0", label: tx("Zoom 100 %") },
+      { keys: "Alt+T", label: tx("Abrir terminal") }, { keys: "Alt+O", label: tx("Abrir en el explorador de archivos") },
     ],
   },
 ];

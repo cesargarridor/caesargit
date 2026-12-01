@@ -4,6 +4,7 @@ import { GitBranch, Plus, X, FolderGit2 } from "lucide-react";
 import { useRepoStore } from "../../store/useRepoStore";
 import { usePrefs } from "../../store/usePrefs";
 import { ContextMenu, type CtxItem } from "./ContextMenu";
+import { tx } from "../../lib/i18n";
 const IS_MAC = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform);
 
 export function RepoTabBar() {
@@ -53,14 +54,14 @@ export function RepoTabBar() {
     setMenu({
       x: e.clientX, y: e.clientY,
       items: [
-        { label: "Renombrar pestaña…", onClick: () => rename(id) },
+        { label: tx("Renombrar pestaña…"), onClick: () => rename(id) },
         { sep: true },
-        { label: "Cerrar", hint: "⌘W", onClick: () => void closeTab(id) },
-        { label: "Cerrar las demás", disabled: tabs.length < 2, onClick: () => void closeOthers(id) },
+        { label: tx("Cerrar"), hint: "⌘W", onClick: () => void closeTab(id) },
+        { label: tx("Cerrar las demás"), disabled: tabs.length < 2, onClick: () => void closeOthers(id) },
         { sep: true },
-        { label: "Abrir en terminal", onClick: () => void invoke("open_in_terminal", { repoPath: path }).catch(fail) },
-        { label: "Abrir en el gestor de archivos", onClick: () => void invoke("reveal_in_file_manager", { repoPath: path }).catch(fail) },
-        { label: "Copiar ruta", onClick: () => void navigator.clipboard.writeText(path).then(() => toast("Ruta copiada", "info")) },
+        { label: tx("Abrir en terminal"), onClick: () => void invoke("open_in_terminal", { repoPath: path }).catch(fail) },
+        { label: tx("Abrir en el gestor de archivos"), onClick: () => void invoke("reveal_in_file_manager", { repoPath: path }).catch(fail) },
+        { label: tx("Copiar ruta"), onClick: () => void navigator.clipboard.writeText(path).then(() => toast(tx("Ruta copiada"), "info")) },
       ],
     });
   };
@@ -69,8 +70,8 @@ export function RepoTabBar() {
     const t = useRepoStore.getState().tabs.find((x) => x.info.id === id);
     if (!t) return;
     const r = await ask({
-      title: "Alias de la pestaña", message: "Déjalo vacío para volver al nombre del repositorio.",
-      fields: [{ key: "a", label: "Alias", initial: aliases[t.info.path] ?? t.info.name, optional: true }], confirmLabel: "Guardar",
+      title: tx("Alias de la pestaña"), message: tx("Déjalo vacío para volver al nombre del repositorio."),
+      fields: [{ key: "a", label: tx("Alias"), initial: aliases[t.info.path] ?? t.info.name, optional: true }], confirmLabel: tx("Guardar"),
     });
     if (r) renameTab(id, r.a.trim() === t.info.name ? null : r.a);
   };
@@ -103,10 +104,10 @@ export function RepoTabBar() {
                 <GitBranch size={10} />{t.status.branch}
               </span>
             )}
-            {dirty && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-git-modified" title="Cambios sin commitear" />}
+            {dirty && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-git-modified" title={tx("Cambios sin commitear")} />}
             <button
               className="ml-1 rounded p-0.5 text-gray-500 opacity-0 hover:bg-line hover:text-gray-100 group-hover:opacity-100"
-              onClick={(e) => { e.stopPropagation(); void closeTab(t.info.id); }} aria-label="Cerrar pestaña"
+              onClick={(e) => { e.stopPropagation(); void closeTab(t.info.id); }} aria-label={tx("Cerrar pestaña")}
             >
               <X size={11} />
             </button>
@@ -116,13 +117,13 @@ export function RepoTabBar() {
       {newTabOpen && (
         <div className="relative flex h-[calc(var(--h-tab)-4px)] items-center gap-2 rounded-t-md border border-b-0 border-line bg-panel px-3 text-xs text-gray-100">
           <span className="absolute inset-x-0 top-0 h-0.5 rounded-t bg-amber" />
-          <Plus size={12} /> Nueva pestaña
-          <button className="ml-1 rounded p-0.5 text-gray-500 hover:bg-line hover:text-gray-100" onClick={() => setNewTabOpen(false)} aria-label="Cerrar"><X size={11} /></button>
+          <Plus size={12} /> {tx("Nueva pestaña")}
+          <button className="ml-1 rounded p-0.5 text-gray-500 hover:bg-line hover:text-gray-100" onClick={() => setNewTabOpen(false)} aria-label={tx("Cerrar")}><X size={11} /></button>
         </div>
       )}
       <button
         className="mb-0.5 flex h-7 w-7 items-center justify-center rounded text-gray-400 hover:bg-elev hover:text-amber"
-        onClick={() => setNewTabOpen(true)} title="Nueva pestaña (⌘T)"
+        onClick={() => setNewTabOpen(true)} title={tx("Nueva pestaña (⌘T)")}
       >
         <Plus size={15} />
       </button>

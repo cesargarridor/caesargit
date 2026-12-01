@@ -4,18 +4,19 @@ import { ArrowDown, ArrowUp, ArrowRight, GripVertical, X } from "lucide-react";
 import { useRepoStore } from "../../store/useRepoStore";
 import type { RebaseAction, RebaseTodoItem } from "../../types/git";
 
+import { tx } from "../../lib/i18n";
 interface Props {
   baseSha: string;
   onClose?: () => void;
 }
 
 const ACTIONS: { v: RebaseAction; l: string; c: string; hint: string }[] = [
-  { v: "pick", l: "Pick", c: "text-gray-200", hint: "Usar el commit tal cual" },
-  { v: "reword", l: "Reword", c: "text-git-renamed", hint: "Cambiar el mensaje" },
-  { v: "edit", l: "Edit", c: "text-amber", hint: "Pausar el rebase en este commit" },
-  { v: "squash", l: "Squash", c: "text-git-added", hint: "Fusionar con el anterior y combinar mensajes" },
-  { v: "fixup", l: "Fixup", c: "text-git-added", hint: "Fusionar con el anterior y descartar su mensaje" },
-  { v: "drop", l: "Drop", c: "text-git-deleted", hint: "Eliminar el commit" },
+  { v: "pick", l: "Pick", c: "text-gray-200", hint: tx("Usar el commit tal cual") },
+  { v: "reword", l: "Reword", c: "text-git-renamed", hint: tx("Cambiar el mensaje") },
+  { v: "edit", l: "Edit", c: "text-amber", hint: tx("Pausar el rebase en este commit") },
+  { v: "squash", l: "Squash", c: "text-git-added", hint: tx("Fusionar con el anterior y combinar mensajes") },
+  { v: "fixup", l: "Fixup", c: "text-git-added", hint: tx("Fusionar con el anterior y descartar su mensaje") },
+  { v: "drop", l: "Drop", c: "text-git-deleted", hint: tx("Eliminar el commit") },
 ];
 
 interface Preview { subject: string; shas: string[]; flags: string[] }
@@ -99,7 +100,7 @@ export default function InteractiveRebaseModal({ baseSha, onClose }: Props) {
       items: items.map((x) => ({ ...x, newMessage: x.action === "reword" ? x.newMessage : null })),
     });
     setBusy(false);
-    if (r !== undefined) { toast("Rebase interactivo completado", "info"); close(); }
+    if (r !== undefined) { toast(tx("Rebase interactivo completado"), "info"); close(); }
   };
 
   const onDragOver = (e: React.DragEvent, i: number) => {
@@ -119,14 +120,14 @@ export default function InteractiveRebaseModal({ baseSha, onClose }: Props) {
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-app animate-fade-in pt-[var(--safe-top)]">
       <div className="flex items-center gap-3 border-b border-line bg-panel px-4 py-3">
-        <span className="font-semibold text-amber">Interactive Rebase</span>
-        <span className="flex-1 font-mono text-xs text-gray-500">sobre {baseSha.slice(0, 7)} · el primero se aplica antes (arriba = más antiguo)</span>
-        <button onClick={close} className="text-gray-400 hover:text-amber" title="Cerrar (Esc)"><X size={16} /></button>
+        <span className="font-semibold text-amber">{tx("Interactive Rebase")}</span>
+        <span className="flex-1 font-mono text-xs text-gray-500">{tx("sobre")} {baseSha.slice(0, 7)} {tx("· el primero se aplica antes (arriba = más antiguo)")}</span>
+        <button onClick={close} className="text-gray-400 hover:text-amber" title={tx("Cerrar (Esc)")}><X size={16} /></button>
       </div>
       <div className="flex min-h-0 flex-1">
         <div className="min-w-0 flex-1 overflow-y-auto" onDragLeave={(e) => { if (e.currentTarget === e.target) setDrop(null); }}>
           {items === null && <DiffSkeleton />}
-          {items?.length === 0 && <div className="p-6 text-sm text-gray-500">No hay commits que reordenar.</div>}
+          {items?.length === 0 && <div className="p-6 text-sm text-gray-500">{tx("No hay commits que reordenar.")}</div>}
           {items?.map((it, i) => (
             <div
               key={it.sha}
@@ -141,7 +142,7 @@ export default function InteractiveRebaseModal({ baseSha, onClose }: Props) {
                   draggable
                   onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", it.sha); setDrag(i); }}
                   onDragEnd={() => { setDrag(null); setDrop(null); }}
-                  title="Arrastra para reordenar"
+                  title={tx("Arrastra para reordenar")}
                   className="cursor-grab text-gray-500 hover:text-amber active:cursor-grabbing"
                 >
                   <GripVertical size={16} />
@@ -156,15 +157,15 @@ export default function InteractiveRebaseModal({ baseSha, onClose }: Props) {
                 </select>
                 <span className="font-mono text-amber">{it.sha.slice(0, 7)}</span>
                 <span className={`min-w-0 flex-1 truncate text-[13px] ${it.action === "drop" ? "line-through" : ""}`}>{it.subject}</span>
-                <button title="Subir" disabled={i === 0} onClick={() => move(i, i - 1)} className="text-gray-400 hover:text-amber disabled:opacity-30"><ArrowUp size={14} /></button>
-                <button title="Bajar" disabled={i === items.length - 1} onClick={() => move(i, i + 1)} className="text-gray-400 hover:text-amber disabled:opacity-30"><ArrowDown size={14} /></button>
+                <button title={tx("Subir")} disabled={i === 0} onClick={() => move(i, i - 1)} className="text-gray-400 hover:text-amber disabled:opacity-30"><ArrowUp size={14} /></button>
+                <button title={tx("Bajar")} disabled={i === items.length - 1} onClick={() => move(i, i + 1)} className="text-gray-400 hover:text-amber disabled:opacity-30"><ArrowDown size={14} /></button>
               </div>
               {it.action === "reword" && (
                 <textarea
                   value={it.newMessage ?? it.subject}
                   onChange={(e) => update(i, { newMessage: e.target.value })}
                   rows={3}
-                  placeholder="Nuevo mensaje del commit"
+                  placeholder={tx("Nuevo mensaje del commit")}
                   className="mt-2 w-full resize-y rounded border border-line bg-app px-2 py-1 text-xs text-gray-100 outline-none focus:border-amber"
                 />
               )}
@@ -173,12 +174,12 @@ export default function InteractiveRebaseModal({ baseSha, onClose }: Props) {
         </div>
         <div className="flex w-[340px] shrink-0 flex-col border-l border-line bg-panel">
           <div className="flex items-center gap-2 border-b border-line px-3 py-2 text-xs font-semibold tracking-wide text-gray-400">
-            <span>Vista previa</span>
+            <span>{tx("Vista previa")}</span>
             <span className="flex-1" />
-            {items && <span className="font-normal text-gray-500">{items.length} <ArrowRight size={10} className="inline" /> {preview.length} commits</span>}
+            {items && <span className="font-normal text-gray-500">{items.length} <ArrowRight size={10} className="inline" /> {preview.length} {tx("commits")}</span>}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
-            {preview.length === 0 && <div className="p-3 text-xs text-gray-500">Sin commits resultantes.</div>}
+            {preview.length === 0 && <div className="p-3 text-xs text-gray-500">{tx("Sin commits resultantes.")}</div>}
             {[...preview].reverse().map((p, i) => (
               <div key={p.shas[0]} className="flex gap-2 border-b border-line/40 px-3 py-1.5 text-xs">
                 <div className="flex flex-col items-center pt-1">
@@ -193,18 +194,18 @@ export default function InteractiveRebaseModal({ baseSha, onClose }: Props) {
                 </div>
               </div>
             ))}
-            <div className="px-3 py-2 text-[12px] text-gray-500">↑ más nuevo · base {baseSha.slice(0, 7)} ↓</div>
+            <div className="px-3 py-2 text-[12px] text-gray-500">{tx("↑ más nuevo · base")} {baseSha.slice(0, 7)} ↓</div>
           </div>
         </div>
       </div>
       <div className="flex items-center gap-2 border-t border-line bg-panel px-4 py-3">
         <span className="flex-1 text-xs text-git-deleted">
-          {firstBad ? "El primer commit no puede ser Squash/Fixup." : badReword ? "Reword necesita un mensaje." : kept.length === 0 && items?.length ? "No puedes descartar todos los commits." : ""}
+          {firstBad ? tx("El primer commit no puede ser Squash/Fixup.") : badReword ? tx("Reword necesita un mensaje.") : kept.length === 0 && items?.length ? tx("No puedes descartar todos los commits.") : ""}
         </span>
-        {!changed && items && items.length > 0 && <span className="text-xs text-gray-500">Sin cambios sobre el orden/acciones originales</span>}
-        <button onClick={close} className="rounded border border-line px-3 py-1 text-xs text-gray-300 hover:text-amber">Cancelar</button>
+        {!changed && items && items.length > 0 && <span className="text-xs text-gray-500">{tx("Sin cambios sobre el orden/acciones originales")}</span>}
+        <button onClick={close} className="rounded border border-line px-3 py-1 text-xs text-gray-300 hover:text-amber">{tx("Cancelar")}</button>
         <button onClick={() => void start()} disabled={!valid || busy} className="rounded bg-amber px-5 py-1.5 text-xs font-semibold text-onacc hover:bg-amber-hover disabled:opacity-40">
-          Start Rebase
+          {tx("Start Rebase")}
         </button>
       </div>
     </div>

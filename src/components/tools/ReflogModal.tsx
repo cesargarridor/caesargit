@@ -4,11 +4,12 @@ import { useRepoStore } from "../../store/useRepoStore";
 import { Btn, Empty, ErrorBox, Modal, Select, Spinner, inputCls, rd, shortSha, useLoad, useRepoPath } from "./ui";
 import type { ReflogEntry, ToolProps } from "./types";
 
+import { tx } from "../../lib/i18n";
 type Mode = "soft" | "mixed" | "hard";
 const MODE_DESC: Record<Mode, string> = {
-  soft: "Mueve HEAD y conserva índice y archivos.",
+  soft: tx("Mueve HEAD y conserva índice y archivos."),
   mixed: "Mueve HEAD y reinicia el índice; conserva los archivos.",
-  hard: "Mueve HEAD y DESCARTA índice y cambios del working tree.",
+  hard: tx("Mueve HEAD y DESCARTA índice y cambios del working tree."),
 };
 
 export default function ReflogModal({ onClose }: ToolProps) {
@@ -29,10 +30,10 @@ export default function ReflogModal({ onClose }: ToolProps) {
   const reset = async (e: ReflogEntry) => {
     const st = useRepoStore.getState();
     const ok = await st.confirm({
-      title: `Reset ${mode} a ${shortSha(e.sha)}`, message: `${e.message}\n\n${MODE_DESC[mode]}`,
-      confirmLabel: `Reset ${mode}`, danger: mode === "hard",
+      title: tx("Reset {0} a {1}", mode, shortSha(e.sha)), message: `${e.message}\n\n${MODE_DESC[mode]}`,
+      confirmLabel: tx("Reset {0}", mode), danger: mode === "hard",
     });
-    if (ok && (await st.act("reset_to", { sha: e.sha, mode })) !== undefined) { st.toast("Reset completado", "info"); reload(); }
+    if (ok && (await st.act("reset_to", { sha: e.sha, mode })) !== undefined) { st.toast(tx("Reset completado"), "info"); reload(); }
   };
   const checkout = async (e: ReflogEntry) => {
     const st = useRepoStore.getState();
@@ -40,21 +41,21 @@ export default function ReflogModal({ onClose }: ToolProps) {
   };
   const branch = async (e: ReflogEntry) => {
     const st = useRepoStore.getState();
-    const r = await st.ask({ title: `Crear rama en ${shortSha(e.sha)}`, fields: [{ key: "name", label: "Nombre de la rama", placeholder: "rescate" }], confirmLabel: "Crear" });
+    const r = await st.ask({ title: tx("Crear rama en {0}", shortSha(e.sha)), fields: [{ key: "name", label: tx("Nombre de la rama"), placeholder: "rescate" }], confirmLabel: tx("Crear") });
     if (r?.name?.trim()) await st.act("create_branch", { name: r.name.trim(), startPoint: e.sha, checkout: true });
   };
 
   return (
-    <Modal title="Reflog" icon={<History size={15} />} onClose={onClose} width={820}>
+    <Modal title={tx("Reflog")} icon={<History size={15} />} onClose={onClose} width={820}>
       <div className="flex items-center gap-2">
-        <input className={inputCls} placeholder="Filtrar por mensaje, sha o selector…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <div className="w-44 shrink-0"><Select value={action} onChange={setAction} options={[{ value: "", label: "Todas las acciones" }, ...actions.map((a) => ({ value: a, label: a }))]} /></div>
+        <input className={inputCls} placeholder={tx("Filtrar por mensaje, sha o selector…")} value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="w-44 shrink-0"><Select value={action} onChange={setAction} options={[{ value: "", label: tx("Todas las acciones") }, ...actions.map((a) => ({ value: a, label: a }))]} /></div>
         <div className="w-32 shrink-0"><Select value={mode} onChange={(v) => setMode(v as Mode)} options={[
-          { value: "soft", label: "Reset soft" }, { value: "mixed", label: "Reset mixed" }, { value: "hard", label: "Reset hard" }]} /></div>
+          { value: "soft", label: tx("Reset soft") }, { value: "mixed", label: tx("Reset mixed") }, { value: "hard", label: tx("Reset hard") }]} /></div>
       </div>
       {loading && !data && <Spinner />}
       {error && <ErrorBox>{error}</ErrorBox>}
-      {data && rows.length === 0 && <Empty>Sin entradas.</Empty>}
+      {data && rows.length === 0 && <Empty>{tx("Sin entradas.")}</Empty>}
       <div className="max-h-[56vh] overflow-auto rounded-md border border-line">
         {rows.map((e) => (
           <div key={e.selector} className="border-b border-line/60 last:border-0">
@@ -68,9 +69,9 @@ export default function ReflogModal({ onClose }: ToolProps) {
             </button>
             {open === e.selector && (
               <div className="flex flex-wrap items-center gap-2 bg-panel px-3 py-2 animate-fade-in">
-                <Btn small variant={mode === "hard" ? "danger" : "ghost"} onClick={() => reset(e)}><RotateCcw size={11} /> Reset to this ({mode})</Btn>
-                <Btn small onClick={() => checkout(e)}>Checkout</Btn>
-                <Btn small onClick={() => branch(e)}><GitBranchPlus size={11} /> Create branch here</Btn>
+                <Btn small variant={mode === "hard" ? "danger" : "ghost"} onClick={() => reset(e)}><RotateCcw size={11} /> {tx("Reset to this (")}{mode})</Btn>
+                <Btn small onClick={() => checkout(e)}>{tx("Checkout")}</Btn>
+                <Btn small onClick={() => branch(e)}><GitBranchPlus size={11} /> {tx("Create branch here")}</Btn>
                 <span className="ml-auto text-[13px] text-gray-500">{MODE_DESC[mode]}</span>
               </div>
             )}

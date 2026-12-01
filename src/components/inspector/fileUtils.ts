@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { useRepoStore } from "../../store/useRepoStore";
 
+import { tx } from "../../lib/i18n";
 export function statusColor(c: string): string {
   switch (c) {
     case "A": case "?": return "text-git-added";
@@ -30,7 +31,7 @@ export const isImage = (p: string) => IMAGE_EXT.includes(extOf(p));
 
 export function copyText(text: string) {
   const toast = useRepoStore.getState().toast;
-  navigator.clipboard.writeText(text).then(() => toast("Copiado", "info")).catch(() => toast("No se pudo copiar"));
+  navigator.clipboard.writeText(text).then(() => toast(tx("Copiado"), "info")).catch(() => toast(tx("No se pudo copiar")));
 }
 
 /** Elementos de edición donde las teclas S/U/etc. no deben disparar atajos. */

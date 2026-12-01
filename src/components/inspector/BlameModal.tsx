@@ -6,6 +6,7 @@ import { FileHistoryModal } from "./FileHistoryModal";
 import { useRepoStore } from "../../store/useRepoStore";
 import type { BlameLine } from "../../types/git";
 
+import { tx } from "../../lib/i18n";
 interface Props {
   path: string;
   rev?: string;
@@ -49,21 +50,21 @@ export default function BlameModal({ path: initialPath, rev, onClose }: Props) {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/60 animate-fade-in" onMouseDown={close}>
       <div className="flex h-[80vh] w-[min(1100px,92vw)] flex-col rounded-lg border border-line bg-elev shadow-2xl animate-pop-in" onMouseDown={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2 border-b border-line px-3 py-2 text-sm">
-          <span className="font-semibold text-amber">Blame</span>
+          <span className="font-semibold text-amber">{tx("Blame")}</span>
           <input
             value={pathInput}
             onChange={(e) => setPathInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && pathInput.trim()) setPath(pathInput.trim()); }}
-            title="Escribe otra ruta y pulsa Enter para cambiar de archivo"
+            title={tx("Escribe otra ruta y pulsa Enter para cambiar de archivo")}
             className="min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 font-mono text-xs text-gray-300 outline-none focus:border-amber"
           />
           {rev && <span className="font-mono text-xs text-gray-500">@ {rev.slice(0, 7)}</span>}
-          <button onClick={() => setHistory(true)} title="File History" className="flex items-center gap-1 text-xs text-gray-400 hover:text-amber"><History size={13} /> History</button>
+          <button onClick={() => setHistory(true)} title={tx("File History")} className="flex items-center gap-1 text-xs text-gray-400 hover:text-amber"><History size={13} /> {tx("History")}</button>
           <button onClick={close} className="text-gray-400 hover:text-amber"><X size={15} /></button>
         </div>
         <div className="min-h-0 flex-1 overflow-auto bg-app font-mono text-xs">
           {lines === null && <DiffSkeleton />}
-          {lines?.length === 0 && <div className="p-4 text-gray-500">Sin datos de blame.</div>}
+          {lines?.length === 0 && <div className="p-4 text-gray-500">{tx("Sin datos de blame.")}</div>}
           {lines?.map((l, i) => {
             const first = i === 0 || lines[i - 1].sha !== l.sha;
             return (

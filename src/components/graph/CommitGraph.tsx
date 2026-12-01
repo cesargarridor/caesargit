@@ -13,6 +13,7 @@ import {
   ColorPicker, ResetDialog, buildCommitMenu, buildPillMenu, CommitContextMenu, type CommitMenuState,
 } from "./CommitContextMenu";
 
+import { tx } from "../../lib/i18n";
 const st = () => useRepoStore.getState();
 const HEADER_H = 24;
 
@@ -110,11 +111,11 @@ const Row = memo(function Row(p: RowProps) {
               <div key="message" style={{ ...colStyle(col), ...dim }} className="flex min-w-0 items-center gap-2 overflow-hidden px-2">
                 {r.isWip ? (
                   <>
-                    <span className="shrink-0 font-mono italic text-amber">// WIP</span>
+                    <span className="shrink-0 font-mono italic text-amber">{tx("// WIP")}</span>
                     <span className="truncate text-gray-400">
-                      {p.wip.n === 0 ? "sin cambios" : (
+                      {p.wip.n === 0 ? tx("sin cambios") : (
                         <>
-                          {p.wip.n} {p.wip.n === 1 ? "cambio" : "cambios"}
+                          {p.wip.n} {p.wip.n === 1 ? tx("cambio") : tx("cambios")}
                           {p.wip.a > 0 && <span className="ml-1.5 text-git-added">+{p.wip.a}</span>}
                           {p.wip.m > 0 && <span className="ml-1.5 text-git-modified">~{p.wip.m}</span>}
                           {p.wip.d > 0 && <span className="ml-1.5 text-git-deleted">−{p.wip.d}</span>}
@@ -150,8 +151,8 @@ const Row = memo(function Row(p: RowProps) {
               <div key="sha" style={{ ...colStyle(col), ...dim }} className="overflow-hidden px-1">
                 {!r.isWip && (
                   <button
-                    className="rounded px-1 font-mono text-[13px] text-gray-400 hover:bg-line hover:text-amber" title="Copiar SHA"
-                    onClick={(e) => { e.stopPropagation(); void navigator.clipboard.writeText(c.sha); st().toast(`SHA ${c.shortSha} copiado`, "info"); }}
+                    className="rounded px-1 font-mono text-[13px] text-gray-400 hover:bg-line hover:text-amber" title={tx("Copiar SHA")}
+                    onClick={(e) => { e.stopPropagation(); void navigator.clipboard.writeText(c.sha); st().toast(tx("SHA {0} copiado", c.shortSha), "info"); }}
                   >
                     {p.scope === "sha" ? highlight(c.sha.slice(0, 7), p.query) : c.sha.slice(0, 7)}
                   </button>
@@ -347,7 +348,7 @@ export function CommitGraph() {
     body = <GraphSkeleton />;
   } else if (rows.length === 0) {
     body = anyFilter ? (
-      <EmptyState art="commits" title="Sin resultados" hint="Ningún commit coincide con los filtros activos.">
+      <EmptyState art="commits" title={tx("Sin resultados")} hint={tx("Ningún commit coincide con los filtros activos.")}>
         <button
           className="mt-2 rounded-md border border-line px-3 py-1 text-xs text-gray-200 hover:border-amber hover:text-amber"
           onClick={() => {
@@ -356,11 +357,11 @@ export function CommitGraph() {
             if (tab.repoPrefs.hiddenRefs.length) st().hideRefs(tab.repoPrefs.hiddenRefs, false);
           }}
         >
-          Quitar filtros
+          {tx("Quitar filtros")}
         </button>
       </EmptyState>
     ) : (
-      <EmptyState art="commits" title="Aún no hay commits" hint="Haz tu primer commit desde el nodo WIP y el historial aparecerá aquí." />
+      <EmptyState art="commits" title={tx("Aún no hay commits")} hint={tx("Haz tu primer commit desde el nodo WIP y el historial aparecerá aquí.")} />
     );
   } else {
     body = (

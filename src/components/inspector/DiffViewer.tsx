@@ -14,6 +14,7 @@ import { useDiffPrefs, isImage, type ContextSize, type DiffMode } from "./fileUt
 import ImageDiff from "./ImageDiff";
 import ChangeMap, { type Mark } from "./ChangeMap";
 
+import { tx } from "../../lib/i18n";
 /** Marcas del mapa de cambios a partir de los «chunks» de CodeMirror (posiciones en el documento modificado). */
 function marksFromChunks(chunks: readonly { fromA: number; toA: number; fromB: number; toB: number }[], doc: CMText): Mark[] {
   const total = Math.max(1, doc.lines);
@@ -144,7 +145,7 @@ function CodeView({ path, text, editable, onSave, onDirty, getDoc }: {
 }
 
 const CONTEXTS: { v: ContextSize; l: string }[] = [
-  { v: 3, l: "3 líneas" }, { v: 10, l: "10 líneas" }, { v: 25, l: "25 líneas" }, { v: "full", l: "Archivo completo" },
+  { v: 3, l: "3 líneas" }, { v: 10, l: "10 líneas" }, { v: 25, l: "25 líneas" }, { v: "full", l: tx("Archivo completo") },
 ];
 
 /* ---------- componente ---------- */
@@ -302,8 +303,8 @@ export default function DiffViewer(props: Props) {
           if (editable && propsRef.current.onHunkAction) {
             const btns: { label: string; action: HunkAction }[] =
               context === "unstaged"
-                ? [{ label: "Stage Hunk", action: "stage" }, { label: "Discard Hunk", action: "discard" }]
-                : [{ label: "Unstage Hunk", action: "unstage" }];
+                ? [{ label: tx("Stage Hunk"), action: "stage" }, { label: tx("Discard Hunk"), action: "discard" }]
+                : [{ label: tx("Unstage Hunk"), action: "unstage" }];
             b.add(ln.to, ln.to, Decoration.widget({ widget: new HunkBtns(r.hunk, btns, (hi, a) => propsRef.current.onHunkAction?.(hi, a)), side: 1 }));
           }
         } else {
@@ -440,13 +441,13 @@ export default function DiffViewer(props: Props) {
     try {
       await run("write_file", { path: diff.path, content });
       setDirty(false);
-      useRepoStore.getState().toast("Guardado", "info");
+      useRepoStore.getState().toast(tx("Guardado"), "info");
     } catch { /* toast ya mostrado */ }
   }, [run, diff.path]);
 
   const closeBody = async () => {
     if (body === "edit" && dirty) {
-      const ok = await useRepoStore.getState().confirm({ title: "Cambios sin guardar", message: "Se perderán las ediciones del archivo.", confirmLabel: "Descartar ediciones", danger: true });
+      const ok = await useRepoStore.getState().confirm({ title: tx("Cambios sin guardar"), message: tx("Se perderán las ediciones del archivo."), confirmLabel: tx("Descartar ediciones"), danger: true });
       if (!ok) return;
     }
     setBody("diff");
@@ -487,31 +488,31 @@ export default function DiffViewer(props: Props) {
         <span className="flex-1" />
         {selCount > 0 && editable && body === "diff" && mode === "hunk" && (
           <button className="rounded bg-amber px-2 py-0.5 font-medium text-onacc hover:bg-amber-hover" onClick={() => doLines(context === "staged" ? "unstage" : "stage")}>
-            {context === "staged" ? "Unstage" : "Stage"} Selected Lines ({selCount})
+            {context === "staged" ? tx("Unstage") : tx("Stage")} {tx("Selected Lines (")}{selCount})
           </button>
         )}
         {body === "edit" && (
           <button disabled={!dirty} onClick={() => void save(docGetter.current?.() ?? "")}
             className="flex items-center gap-1 rounded bg-amber px-2 py-0.5 font-medium text-onacc hover:bg-amber-hover disabled:opacity-40" title="⌘S">
-            <Save size={12} /> Guardar{dirty ? " *" : ""}
+            <Save size={12} /> {tx("Guardar")}{dirty ? " *" : ""}
           </button>
         )}
         {body === "diff" && !showImage && (
           <>
             <label className="flex cursor-pointer items-center gap-1 text-gray-400">
               <input type="checkbox" className="accent-amber" checked={ignoreWhitespace} onChange={(e) => prefs.set({ ignoreWhitespace: e.target.checked })} />
-              Whitespace
+              {tx("Whitespace")}
             </label>
-            <label className="flex cursor-pointer items-center gap-1 text-gray-400" title="Resalta las palabras cambiadas (vista Hunk)">
+            <label className="flex cursor-pointer items-center gap-1 text-gray-400" title={tx("Resalta las palabras cambiadas (vista Hunk)")}>
               <input type="checkbox" className="accent-amber" checked={wordDiff} onChange={(e) => prefs.set({ wordDiff: e.target.checked })} />
-              Word diff
+              {tx("Word diff")}
             </label>
             <select value={String(ctxSize)} onChange={(e) => prefs.set({ context: (e.target.value === "full" ? "full" : Number(e.target.value)) as ContextSize })}
-              className="rounded border border-line bg-app px-1 py-0.5 text-gray-300" title="Líneas de contexto">
+              className="rounded border border-line bg-app px-1 py-0.5 text-gray-300" title={tx("Líneas de contexto")}>
               {CONTEXTS.map((c) => <option key={c.v} value={String(c.v)}>{c.l}</option>)}
             </select>
-            <button title="Cambio anterior" className={tbtn} onClick={() => jump(-1)}><ChevronUp size={14} /></button>
-            <button title="Cambio siguiente" className={tbtn} onClick={() => jump(1)}><ChevronDown size={14} /></button>
+            <button title={tx("Cambio anterior")} className={tbtn} onClick={() => jump(-1)}><ChevronUp size={14} /></button>
+            <button title={tx("Cambio siguiente")} className={tbtn} onClick={() => jump(1)}><ChevronDown size={14} /></button>
             <span className="text-gray-500">{total > 0 ? `${Math.min(cur + 1, total)}/${total}` : "0/0"}</span>
             <div className="flex overflow-hidden rounded border border-line">
               {([["hunk", "Hunk", Text], ["inline", "Inline", Rows2], ["split", "Split", Columns2]] as [DiffMode, string, typeof Text][]).map(([m, l, Icon]) => (
@@ -522,12 +523,12 @@ export default function DiffViewer(props: Props) {
           </>
         )}
         {diff.path.toLowerCase().endsWith(".svg") && body === "diff" && (
-          <button className={tbtn} onClick={() => setSvgText((v) => !v)}>{svgText ? "Imagen" : "Texto"}</button>
+          <button className={tbtn} onClick={() => setSvgText((v) => !v)}>{svgText ? tx("Imagen") : tx("Texto")}</button>
         )}
-        {body === "diff" && canView && <button className={tbtn} onClick={() => void loadFile("file")}><Eye size={12} /> View file</button>}
-        {body === "diff" && canEdit && <button className={tbtn} onClick={() => void loadFile("edit")}><Pencil size={12} /> Edit</button>}
-        {body !== "diff" && <button className={tbtn} onClick={() => void closeBody()}>Volver al diff</button>}
-        {onClose && <button title="Cerrar (Esc)" className={tbtn} onClick={onClose}><X size={13} /></button>}
+        {body === "diff" && canView && <button className={tbtn} onClick={() => void loadFile("file")}><Eye size={12} /> {tx("View file")}</button>}
+        {body === "diff" && canEdit && <button className={tbtn} onClick={() => void loadFile("edit")}><Pencil size={12} /> {tx("Edit")}</button>}
+        {body !== "diff" && <button className={tbtn} onClick={() => void closeBody()}>{tx("Volver al diff")}</button>}
+        {onClose && <button title={tx("Cerrar (Esc)")} className={tbtn} onClick={onClose}><X size={13} /></button>}
       </div>
       {body !== "diff" ? (
         fileText === null ? <DiffSkeleton /> : (
@@ -539,9 +540,9 @@ export default function DiffViewer(props: Props) {
       ) : showImage ? (
         <div className="min-h-0 flex-1"><ImageDiff revs={imageRevs} /></div>
       ) : diff.binary ? (
-        <EmptyState art="diff" title="Archivo binario" hint="Sin vista de diff para este tipo de archivo." />
+        <EmptyState art="diff" title={tx("Archivo binario")} hint={tx("Sin vista de diff para este tipo de archivo.")} />
       ) : diff.hunks.length === 0 ? (
-        <EmptyState art="diff" title="Sin cambios que mostrar" />
+        <EmptyState art="diff" title={tx("Sin cambios que mostrar")} />
       ) : (
         <div className="flex min-h-0 flex-1">
           <div ref={host} className="min-h-0 min-w-0 flex-1 overflow-auto" />

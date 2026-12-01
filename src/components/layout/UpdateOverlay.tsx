@@ -2,6 +2,7 @@ import React from "react";
 import { useUpdater } from "../../lib/updater";
 import cobaya from "../../assets/animals/cobaya-caesargit.png";
 
+import { tx } from "../../lib/i18n";
 /** Pantalla completa mientras se actualiza: la cobaya de CaesarGit, la versión y una barra de progreso.
  *  Va por encima de todo (menús, diálogos, avisos) para que no se pueda tocar nada a medias. En Windows el instalador cierra
  *  la app al terminar la descarga y la vuelve a abrir sola; la ventana del instalador usa el mismo arte (ver scripts/installer-art.py). */
@@ -12,10 +13,10 @@ const UpdateOverlay: React.FC = () => {
   const downloading = progress !== null && progress < 100;
   const label =
     progress === null
-      ? "Preparando la descarga…"
+      ? tx("Preparando la descarga…")
       : downloading
         ? `Descargando la nueva versión… ${progress}%`
-        : "Instalando… CaesarGit se reiniciará solo";
+        : tx("Instalando… CaesarGit se reiniciará solo");
 
   return (
     <div
@@ -24,13 +25,7 @@ const UpdateOverlay: React.FC = () => {
       className="fixed inset-0 z-[200] flex flex-col items-center justify-center gap-5 bg-app text-gray-200"
       style={{ animation: "cgFade .25s ease-out" }}
     >
-      <style>{`
-        @keyframes cgFade{from{opacity:0}to{opacity:1}}
-        @keyframes cgHop{0%,100%{transform:translateY(0) scale(1.05,.95)}50%{transform:translateY(-16px) scale(.97,1.04)}}
-        @keyframes cgShadow{0%,100%{transform:scaleX(1);opacity:.35}50%{transform:scaleX(.65);opacity:.15}}
-        @keyframes cgSlide{from{transform:translateX(-110%)}to{transform:translateX(330%)}}
-        @media (prefers-reduced-motion: reduce){.cg-anim{animation:none!important}}
-      `}</style>
+      <style>{tx("\n        @keyframes cgFade{from{opacity:0}to{opacity:1}}\n        @keyframes cgHop{0%,100%{transform:translateY(0) scale(1.05,.95)}50%{transform:translateY(-16px) scale(.97,1.04)}}\n        @keyframes cgShadow{0%,100%{transform:scaleX(1);opacity:.35}50%{transform:scaleX(.65);opacity:.15}}\n        @keyframes cgSlide{from{transform:translateX(-110%)}to{transform:translateX(330%)}}\n        @media (prefers-reduced-motion: reduce){.cg-anim{animation:none!important}}\n      ")}</style>
 
       <div className="flex flex-col items-center">
         <img
@@ -47,7 +42,7 @@ const UpdateOverlay: React.FC = () => {
       </div>
 
       <div className="text-center">
-        <h1 className="text-lg font-semibold text-gray-100">Actualizando CaesarGit</h1>
+        <h1 className="text-lg font-semibold text-gray-100">{tx("Actualizando CaesarGit")}</h1>
         <p className="mt-1 text-xs text-gray-400">
           {current ? `v${current} → ` : ""}v{available?.version ?? "…"}
         </p>
@@ -62,7 +57,7 @@ const UpdateOverlay: React.FC = () => {
       </div>
 
       <p className="text-sm text-gray-300">{label}</p>
-      <p className="text-[12px] text-gray-500">No cierres CaesarGit. Tus repositorios no se tocan.</p>
+      <p className="text-[12px] text-gray-500">{tx("No cierres CaesarGit. Tus repositorios no se tocan.")}</p>
     </div>
   );
 };

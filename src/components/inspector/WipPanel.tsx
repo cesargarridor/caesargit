@@ -11,6 +11,7 @@ import { FileList, ViewToggle, orderedFiles } from "./FileTree";
 import { baseName, copyText, extOf, inEditable, useDiffPrefs } from "./fileUtils";
 import { StatusIcon } from "./StatusIcon";
 
+import { tx } from "../../lib/i18n";
 export { statusColor } from "./fileUtils";
 
 const OP_LABEL: Record<string, string> = {
@@ -31,9 +32,9 @@ export function OperationBanner() {
   const go = async (cmd: "op_abort" | "op_continue" | "op_skip") => {
     if (cmd === "op_abort") {
       const ok = await confirm({
-        title: `Abortar ${label}`,
-        message: `Se cancelará el ${label.toLowerCase()} en curso y se descartará su progreso.`,
-        confirmLabel: "Abortar",
+        title: tx("Abortar {0}", label),
+        message: tx("Se cancelará el {0} en curso y se descartará su progreso.", label.toLowerCase()),
+        confirmLabel: tx("Abortar"),
         danger: true,
       });
       if (!ok) return;
@@ -47,14 +48,14 @@ export function OperationBanner() {
     <div className="flex items-center gap-2 border-b border-amber/40 bg-amber/10 px-3 py-2 text-xs">
       <GitMerge size={14} className="shrink-0 text-amber" />
       <span className="flex-1 text-amber">
-        {label} en curso{conflicts > 0 ? ` · ${conflicts} conflicto${conflicts === 1 ? "" : "s"}` : ""}
+        {label} {tx("en curso")}{conflicts > 0 ? tx(" · {0} conflicto{1}", conflicts, conflicts === 1 ? "" : "s") : ""}
       </span>
-      <button disabled={busy} onClick={() => go("op_abort")} className={`${b} hover:border-git-deleted hover:text-git-deleted`}>Abort</button>
+      <button disabled={busy} onClick={() => go("op_abort")} className={`${b} hover:border-git-deleted hover:text-git-deleted`}>{tx("Abort")}</button>
       {op !== "merge" && (
-        <button disabled={busy} onClick={() => go("op_skip")} title="Omite este paso (--skip)" className={`${b} hover:border-amber hover:text-amber`}>Skip</button>
+        <button disabled={busy} onClick={() => go("op_skip")} title={tx("Omite este paso (--skip)")} className={`${b} hover:border-amber hover:text-amber`}>{tx("Skip")}</button>
       )}
-      <button disabled={busy || conflicts > 0} onClick={() => go("op_continue")} title={conflicts > 0 ? "Resuelve los conflictos primero" : ""} className="rounded bg-amber px-2 py-0.5 font-medium text-onacc hover:bg-amber-hover disabled:opacity-40">
-        Continue
+      <button disabled={busy || conflicts > 0} onClick={() => go("op_continue")} title={conflicts > 0 ? tx("Resuelve los conflictos primero") : ""} className="rounded bg-amber px-2 py-0.5 font-medium text-onacc hover:bg-amber-hover disabled:opacity-40">
+        {tx("Continue")}
       </button>
     </div>
   );
@@ -92,21 +93,21 @@ function FileRow({ f, staged, selected, active, depth, tree, onClick, onToggle, 
         <span className="shrink-0 font-medium text-gray-50">{name}</span>
       </span>
       {onDiscard && (
-        <button title="Descartar cambios" onClick={(e) => { e.stopPropagation(); onDiscard(); }} className="hidden shrink-0 rounded p-1 text-gray-400 hover:bg-line hover:text-git-deleted group-hover:block">
+        <button title={tx("Descartar cambios")} onClick={(e) => { e.stopPropagation(); onDiscard(); }} className="hidden shrink-0 rounded p-1 text-gray-400 hover:bg-line hover:text-git-deleted group-hover:block">
           <RotateCcw size={15} />
         </button>
       )}
-      <button title="Más" onClick={onMenu} className="hidden shrink-0 rounded p-1 text-gray-400 hover:bg-line hover:text-amber group-hover:block">
+      <button title={tx("Más")} onClick={onMenu} className="hidden shrink-0 rounded p-1 text-gray-400 hover:bg-line hover:text-amber group-hover:block">
         <MoreHorizontal size={15} />
       </button>
       <button
         onClick={(e) => { e.stopPropagation(); onToggle(); }}
-        title={staged ? "Quitar del stage (U)" : "Añadir al stage (S)"}
+        title={staged ? tx("Quitar del stage (U)") : tx("Añadir al stage (S)")}
         // Solo se ve al pasar el ratón por la fila (o al enfocarlo con el teclado): sin él la lista queda limpia.
         className={`shrink-0 rounded border px-2.5 py-0.5 text-[13px] font-semibold opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 ${staged
           ? "border-git-modified/70 bg-git-modified/20 text-git-modified hover:bg-git-modified hover:text-onacc"
           : "border-git-added/70 bg-git-added/20 text-git-added hover:bg-git-added hover:text-white"}`}>
-        {staged ? "Unstage File" : "Stage File"}
+        {staged ? tx("Unstage File") : tx("Stage File")}
       </button>
     </div>
   );
@@ -175,9 +176,9 @@ export default function WipPanel() {
   const doDiscard = async (fs: FileChange[]) => {
     if (fs.length === 0) return;
     const ok = await confirm({
-      title: "Descartar cambios",
-      message: fs.length === 1 ? `Se perderán los cambios de ${fs[0].path}. No se puede deshacer.` : `Se perderán los cambios de ${fs.length} archivos. No se puede deshacer.`,
-      confirmLabel: fs.length === 1 ? "Descartar" : `Descartar ${fs.length} archivos`,
+      title: tx("Descartar cambios"),
+      message: fs.length === 1 ? tx("Se perderán los cambios de {0}. No se puede deshacer.", fs[0].path) : tx("Se perderán los cambios de {0} archivos. No se puede deshacer.", fs.length),
+      confirmLabel: fs.length === 1 ? tx("Descartar") : tx("Descartar {0} archivos", fs.length),
       danger: true,
     });
     if (!ok) return;
@@ -188,9 +189,9 @@ export default function WipPanel() {
   };
   const discardAll = async () => {
     const ok = await confirm({
-      title: "Descartar todo",
-      message: `Se perderán todos los cambios sin commitear (${unstaged.length} archivos). No se puede deshacer.`,
-      confirmLabel: "Descartar todo",
+      title: tx("Descartar todo"),
+      message: tx("Se perderán todos los cambios sin commitear ({0} archivos). No se puede deshacer.", unstaged.length),
+      confirmLabel: tx("Descartar todo"),
       danger: true,
     });
     if (ok) await act("discard_all");
@@ -198,18 +199,18 @@ export default function WipPanel() {
   const cleanUntracked = async () => {
     const n = unstaged.filter(isUntracked).length;
     const ok = await confirm({
-      title: "Limpiar archivos sin seguimiento",
-      message: `Se borrarán del disco ${n} archivo${n === 1 ? "" : "s"} sin seguimiento (no ignorados). Se puede deshacer con Undo.`,
-      confirmLabel: "Borrar",
+      title: tx("Limpiar archivos sin seguimiento"),
+      message: tx("Se borrarán del disco {0} archivo{1} sin seguimiento (no ignorados). Se puede deshacer con Undo.", n, n === 1 ? "" : "s"),
+      confirmLabel: tx("Borrar"),
       danger: true,
     });
     if (ok) await act("clean_untracked", {});
   };
   const stashFiles = async (paths: string[]) => {
     const r = await ask({
-      title: paths.length === 1 ? "Stash file" : `Stash ${paths.length} files`,
-      fields: [{ key: "message", label: "Mensaje (opcional)", optional: true }],
-      confirmLabel: "Stash",
+      title: paths.length === 1 ? tx("Stash file") : tx("Stash {0} files", paths.length),
+      fields: [{ key: "message", label: tx("Mensaje (opcional)"), optional: true }],
+      confirmLabel: tx("Stash"),
     });
     if (r) await act("stash_push", { message: r.message?.trim() || undefined, untracked: true, paths });
   };
@@ -270,11 +271,11 @@ export default function WipPanel() {
     const ext = extOf(path);
     const pair = (kind: "file" | "folder" | "extension"): MenuItem[] => [
       { label: ".gitignore", onClick: () => void act("ignore_pattern", { path, kind, target: "gitignore" }) },
-      { label: "Solo local (.git/info/exclude)", onClick: () => void act("ignore_pattern", { path, kind, target: "local" }) },
+      { label: tx("Solo local (.git/info/exclude)"), onClick: () => void act("ignore_pattern", { path, kind, target: "local" }) },
     ];
-    const items: MenuItem[] = [{ label: "This file", children: pair("file") }];
-    if (dir) items.push({ label: `This folder (${dir}/)`, children: pair("folder") });
-    if (ext) items.push({ label: `This extension (*.${ext})`, children: pair("extension") });
+    const items: MenuItem[] = [{ label: tx("This file"), children: pair("file") }];
+    if (dir) items.push({ label: tx("This folder ({0}/)", dir), children: pair("folder") });
+    if (ext) items.push({ label: tx("This extension (*.{0})", ext), children: pair("extension") });
     return items;
   };
 
@@ -285,48 +286,48 @@ export default function WipPanel() {
       const ss = selected.s;
       const all = [...us, ...ss];
       const items: MenuItem[] = [];
-      if (us.length) items.push({ label: `Stage ${us.length} files`, onClick: () => void doStage(us.map((x) => x.path)) });
-      if (ss.length) items.push({ label: `Unstage ${ss.length} files`, onClick: () => void doUnstage(ss.map((x) => x.path)) });
-      if (us.length) items.push({ label: `Discard ${us.length} files`, danger: true, onClick: () => void doDiscard(us) });
-      items.push({ label: `Stash ${all.length} files`, onClick: () => void stashFiles(all.map((x) => x.path)) });
-      items.push({ sep: true }, { label: "Copy paths", onClick: () => copyText(all.map((x) => x.path).join("\n")) });
+      if (us.length) items.push({ label: tx("Stage {0} files", us.length), onClick: () => void doStage(us.map((x) => x.path)) });
+      if (ss.length) items.push({ label: tx("Unstage {0} files", ss.length), onClick: () => void doUnstage(ss.map((x) => x.path)) });
+      if (us.length) items.push({ label: tx("Discard {0} files", us.length), danger: true, onClick: () => void doDiscard(us) });
+      items.push({ label: tx("Stash {0} files", all.length), onClick: () => void stashFiles(all.map((x) => x.path)) });
+      items.push({ sep: true }, { label: tx("Copy paths"), onClick: () => copyText(all.map((x) => x.path).join("\n")) });
       return items;
     }
     const p = f.path;
     const items: MenuItem[] = [];
     if (f.conflicted) {
       items.push(
-        { label: "Resolve…", onClick: () => setModal({ kind: "conflict", path: p }) },
-        { label: "Resolve using Ours (Current)", onClick: () => void act("resolve_with_side", { path: p, side: "ours" }) },
-        { label: "Resolve using Theirs (Incoming)", onClick: () => void act("resolve_with_side", { path: p, side: "theirs" }) },
+        { label: tx("Resolve…"), onClick: () => setModal({ kind: "conflict", path: p }) },
+        { label: tx("Resolve using Ours (Current)"), onClick: () => void act("resolve_with_side", { path: p, side: "ours" }) },
+        { label: tx("Resolve using Theirs (Incoming)"), onClick: () => void act("resolve_with_side", { path: p, side: "theirs" }) },
         { sep: true },
       );
     } else {
       items.push(
         isStaged
-          ? { label: "Unstage file", hint: "U", onClick: () => void doUnstage([p]) }
-          : { label: "Stage file", hint: "S", onClick: () => void doStage([p]) },
+          ? { label: tx("Unstage file"), hint: "U", onClick: () => void doUnstage([p]) }
+          : { label: tx("Stage file"), hint: "S", onClick: () => void doStage([p]) },
       );
-      if (!isStaged) items.push({ label: isUntracked(f) ? "Delete file (clean)" : "Discard changes", danger: true, onClick: () => void doDiscard([f]) });
-      items.push({ label: "Stash file", onClick: () => void stashFiles([p]) });
-      items.push({ label: "Ignore", children: ignoreItems(p) }, { sep: true });
+      if (!isStaged) items.push({ label: isUntracked(f) ? tx("Delete file (clean)") : tx("Discard changes"), danger: true, onClick: () => void doDiscard([f]) });
+      items.push({ label: tx("Stash file"), onClick: () => void stashFiles([p]) });
+      items.push({ label: tx("Ignore"), children: ignoreItems(p) }, { sep: true });
     }
     items.push(
-      { label: "File history", onClick: () => setHistory(p) },
-      { label: "Blame", onClick: () => setModal({ kind: "blame", path: p }) },
+      { label: tx("File history"), onClick: () => setHistory(p) },
+      { label: tx("Blame"), onClick: () => setModal({ kind: "blame", path: p }) },
       { sep: true },
-      { label: "Open in default program", onClick: () => void act("open_in_editor", { path: p }) },
-      { label: "Open in external diff tool", disabled: isUntracked(f), onClick: () => void act("run_difftool", { path: p, staged: isStaged }) },
-      { label: "Open in editor", children: EDITORS.map((ed) => ({ label: EDITOR_LABEL[ed], onClick: () => void act("open_in_editor", { path: p, editor: ed }) })) },
-      { label: "Show in folder", onClick: () => void act("reveal_in_file_manager", { path: p }) },
+      { label: tx("Open in default program"), onClick: () => void act("open_in_editor", { path: p }) },
+      { label: tx("Open in external diff tool"), disabled: isUntracked(f), onClick: () => void act("run_difftool", { path: p, staged: isStaged }) },
+      { label: tx("Open in editor"), children: EDITORS.map((ed) => ({ label: EDITOR_LABEL[ed], onClick: () => void act("open_in_editor", { path: p, editor: ed }) })) },
+      { label: tx("Show in folder"), onClick: () => void act("reveal_in_file_manager", { path: p }) },
       { sep: true },
-      { label: "Copy file path", onClick: () => copyText(p) },
-      { label: "Copy full path", onClick: () => copyText(`${repoPath.replace(/[\\/]$/, "")}/${p}`) },
+      { label: tx("Copy file path"), onClick: () => copyText(p) },
+      { label: tx("Copy full path"), onClick: () => copyText(`${repoPath.replace(/[\\/]$/, "")}/${p}`) },
     );
     return items;
   };
 
-  if (!tab) return <div className="p-4 text-sm text-gray-500">Sin repositorio activo.</div>;
+  if (!tab) return <div className="p-4 text-sm text-gray-500">{tx("Sin repositorio activo.")}</div>;
 
   const renderRow = (f: FileChange, isStaged: boolean, ctx: { depth: number; tree: boolean }) => (
     <FileRow
@@ -350,60 +351,60 @@ export default function WipPanel() {
       <OperationBanner />
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex shrink-0 items-center gap-2 border-b border-line px-2 py-1">
-          <span className="text-[13px] text-gray-500">{files.length} cambio{files.length === 1 ? "" : "s"}</span>
+          <span className="text-[13px] text-gray-500">{files.length} {tx("cambio")}{files.length === 1 ? "" : "s"}</span>
           <span className="flex-1" />
           <ViewToggle />
         </div>
         {hasBulk && (
           <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-line bg-amber/10 px-2 py-1 text-[13px]">
-            <span className="mr-1 text-amber">{selCount} seleccionados</span>
-            {selected.u.length > 0 && <button className={miniBtn} onClick={() => void doStage(selected.u.map((f) => f.path))}>Stage {selected.u.length}</button>}
-            {selected.s.length > 0 && <button className={miniBtn} onClick={() => void doUnstage(selected.s.map((f) => f.path))}>Unstage {selected.s.length}</button>}
-            {selected.u.length > 0 && <button className={`${miniBtn} hover:!border-git-deleted hover:!text-git-deleted`} onClick={() => void doDiscard(selected.u)}>Discard {selected.u.length}</button>}
-            <button className={miniBtn} onClick={() => void stashFiles([...selected.u, ...selected.s].map((f) => f.path))}>Stash {selCount}</button>
-            <button className={miniBtn} onClick={() => setMulti(new Set())}>Limpiar</button>
+            <span className="mr-1 text-amber">{selCount} {tx("seleccionados")}</span>
+            {selected.u.length > 0 && <button className={miniBtn} onClick={() => void doStage(selected.u.map((f) => f.path))}>{tx("Stage")} {selected.u.length}</button>}
+            {selected.s.length > 0 && <button className={miniBtn} onClick={() => void doUnstage(selected.s.map((f) => f.path))}>{tx("Unstage")} {selected.s.length}</button>}
+            {selected.u.length > 0 && <button className={`${miniBtn} hover:!border-git-deleted hover:!text-git-deleted`} onClick={() => void doDiscard(selected.u)}>{tx("Discard")} {selected.u.length}</button>}
+            <button className={miniBtn} onClick={() => void stashFiles([...selected.u, ...selected.s].map((f) => f.path))}>{tx("Stash")} {selCount}</button>
+            <button className={miniBtn} onClick={() => setMulti(new Set())}>{tx("Limpiar")}</button>
           </div>
         )}
         <div className="min-h-0 flex-1 overflow-y-auto">
-          {files.length === 0 && <div className="p-4 text-center text-xs text-gray-500">Working tree limpio</div>}
+          {files.length === 0 && <div className="p-4 text-center text-xs text-gray-500">{tx("Working tree limpio")}</div>}
 
           {conflicted.length > 0 && (
             <>
-              <SectionHeader title="Conflicts" count={conflicted.length} />
+              <SectionHeader title={tx("Conflicts")} count={conflicted.length} />
               {conflicted.map((f) => (
                 <div key={f.path} onClick={() => setModal({ kind: "conflict", path: f.path })} onContextMenu={(e) => ctxMenu.open(e, { f, staged: false })}
                   className="flex cursor-pointer items-center gap-2 px-2 py-[3px] text-xs hover:bg-elev">
                   <span className="flex h-3 w-3 shrink-0 animate-pulse items-center justify-center rounded-full bg-git-conflict" />
                   <AlertTriangle size={12} className="shrink-0 text-git-conflict" />
                   <span className="min-w-0 flex-1 truncate text-gray-200" title={f.path}>{f.path}</span>
-                  <span className="text-[12px] text-git-conflict">{f.index}{f.worktree} Resolver</span>
+                  <span className="text-[12px] text-git-conflict">{f.index}{f.worktree} {tx("Resolver")}</span>
                 </div>
               ))}
             </>
           )}
 
-          <SectionHeader title="Unstaged Files" count={unstaged.length}>
-            {untrackedCount > 0 && <button onClick={() => void cleanUntracked()} title="git clean: borra los archivos sin seguimiento" className={`${miniBtn} hover:!border-git-deleted hover:!text-git-deleted`}>Clean</button>}
+          <SectionHeader title={tx("Unstaged Files")} count={unstaged.length}>
+            {untrackedCount > 0 && <button onClick={() => void cleanUntracked()} title={tx("git clean: borra los archivos sin seguimiento")} className={`${miniBtn} hover:!border-git-deleted hover:!text-git-deleted`}>{tx("Clean")}</button>}
             {unstaged.length > 0 && (
               <>
-                <button onClick={() => void discardAll()} className={`${miniBtn} hover:!border-git-deleted hover:!text-git-deleted`}>Discard all</button>
-                <button onClick={() => void doStage(unstaged.map((f) => f.path))} className="rounded border border-git-added/70 bg-git-added/25 px-3 py-1 text-[13px] font-semibold text-git-added hover:bg-git-added hover:text-white">Stage All Changes</button>
+                <button onClick={() => void discardAll()} className={`${miniBtn} hover:!border-git-deleted hover:!text-git-deleted`}>{tx("Discard all")}</button>
+                <button onClick={() => void doStage(unstaged.map((f) => f.path))} className="rounded border border-git-added/70 bg-git-added/25 px-3 py-1 text-[13px] font-semibold text-git-added hover:bg-git-added hover:text-white">{tx("Stage All Changes")}</button>
               </>
             )}
           </SectionHeader>
           <FileList items={unstaged} view={fileView} id="u" renderFile={(f, c) => renderRow(f, false, c)}
             renderDirActions={(_d, fs) => (
-              <button title="Stage carpeta" onClick={(e) => { e.stopPropagation(); void doStage(fs.map((f) => f.path)); }} className="rounded p-0.5 hover:text-amber"><Plus size={12} /></button>
+              <button title={tx("Stage carpeta")} onClick={(e) => { e.stopPropagation(); void doStage(fs.map((f) => f.path)); }} className="rounded p-0.5 hover:text-amber"><Plus size={12} /></button>
             )} />
 
-          <SectionHeader title="Staged Files" count={staged.length}>
+          <SectionHeader title={tx("Staged Files")} count={staged.length}>
             {staged.length > 0 && (
-              <button onClick={() => void act("unstage_all")} className={miniBtn}>Unstage all</button>
+              <button onClick={() => void act("unstage_all")} className={miniBtn}>{tx("Unstage all")}</button>
             )}
           </SectionHeader>
           <FileList items={staged} view={fileView} id="s" renderFile={(f, c) => renderRow(f, true, c)}
             renderDirActions={(_d, fs) => (
-              <button title="Unstage carpeta" onClick={(e) => { e.stopPropagation(); void doUnstage(fs.map((f) => f.path)); }} className="rounded p-0.5 hover:text-amber"><Minus size={12} /></button>
+              <button title={tx("Unstage carpeta")} onClick={(e) => { e.stopPropagation(); void doUnstage(fs.map((f) => f.path)); }} className="rounded p-0.5 hover:text-amber"><Minus size={12} /></button>
             )} />
         </div>
 

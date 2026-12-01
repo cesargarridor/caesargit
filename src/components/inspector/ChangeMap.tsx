@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import { tx } from "../../lib/i18n";
 /** Marca de cambio en el mapa: posición y tamaño como fracción (0..1) de la altura total del archivo. */
 export interface Mark {
   top: number;
@@ -64,7 +65,7 @@ export default function ChangeMap({ marks, getScroller }: { marks: Mark[]; getSc
     <div
       ref={box}
       aria-hidden
-      title="Mapa de cambios: pulsa o arrastra para moverte por el archivo"
+      title={tx("Mapa de cambios: pulsa o arrastra para moverte por el archivo")}
       className="relative w-4 shrink-0 cursor-pointer touch-none select-none border-l border-line bg-panel"
       onPointerDown={(e) => { dragging.current = true; e.currentTarget.setPointerCapture(e.pointerId); seek(e.clientY); }}
       onPointerMove={(e) => { if (dragging.current) seek(e.clientY); }}

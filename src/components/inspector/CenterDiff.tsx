@@ -7,6 +7,7 @@ import DiffViewer from "./DiffViewer";
 import { DiffSkeleton } from "../layout/Visuals";
 import { baseName, diffArgs, useDiffPrefs } from "./fileUtils";
 
+import { tx } from "../../lib/i18n";
 /**
  * Diff a pantalla completa en el panel central (segunda/tercera captura de GitKraken).
  * Se recarga solo cuando cambia el estado del repo (el watcher dispara `refresh`), así que
@@ -57,7 +58,7 @@ export default function CenterDiff() {
   const onHunk = useCallback(async (hunkIndex: number, action: "stage" | "unstage" | "discard") => {
     if (!t || t.kind !== "wip") return;
     if (action === "discard") {
-      const ok = await confirm({ title: "Descartar hunk", message: "Se perderán los cambios de este bloque.", confirmLabel: "Descartar", danger: true });
+      const ok = await confirm({ title: tx("Descartar hunk"), message: tx("Se perderán los cambios de este bloque."), confirmLabel: tx("Descartar"), danger: true });
       if (!ok) return;
     }
     await act("apply_hunk", { path: t.path, staged: t.staged, hunkIndex, action, ignoreWhitespace: prefs.ignoreWhitespace });
@@ -78,18 +79,18 @@ export default function CenterDiff() {
           <span className="text-gray-500">{dir}</span><span className="font-semibold text-gray-100">{name}</span>
         </span>
         <span className="flex-1" />
-        <span className="font-mono text-[12px] text-gray-500">UTF-8</span>
+        <span className="font-mono text-[12px] text-gray-500">{tx("UTF-8")}</span>
         {isWip && (
           <button
             onClick={() => void act(t.staged ? "unstage_paths" : "stage_paths", { paths: [t.path] })}
             className={`rounded px-3 py-1 text-xs font-semibold text-white hover:opacity-90 ${t.staged ? "bg-git-modified" : "bg-git-added"}`}>
-            {t.staged ? "Unstage File" : "Stage File"}
+            {t.staged ? tx("Unstage File") : tx("Stage File")}
           </button>
         )}
         {isWip && (
-          <button title="Blame" onClick={() => setModal({ kind: "blame", path: t.path })} className="rounded px-2 py-1 text-xs text-gray-400 hover:bg-elev hover:text-amber">Blame</button>
+          <button title={tx("Blame")} onClick={() => setModal({ kind: "blame", path: t.path })} className="rounded px-2 py-1 text-xs text-gray-400 hover:bg-elev hover:text-amber">{tx("Blame")}</button>
         )}
-        <button title="Cerrar (Esc)" onClick={close} className="rounded p-1 text-gray-400 hover:bg-elev hover:text-amber"><X size={16} /></button>
+        <button title={tx("Cerrar (Esc)")} onClick={close} className="rounded p-1 text-gray-400 hover:bg-elev hover:text-amber"><X size={16} /></button>
       </div>
       <div className="min-h-0 flex-1">
         {loading && !diff ? <DiffSkeleton /> : diff ? (
@@ -101,7 +102,7 @@ export default function CenterDiff() {
             onHunkAction={isWip ? onHunk : undefined}
             onLinesAction={isWip ? onLines : undefined}
           />
-        ) : <div className="p-6 text-center text-xs text-gray-500">No se pudo cargar el diff.</div>}
+        ) : <div className="p-6 text-center text-xs text-gray-500">{tx("No se pudo cargar el diff.")}</div>}
       </div>
     </div>
   );
