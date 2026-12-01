@@ -1,11 +1,11 @@
 import { memo } from "react";
 import { laneVar, cv } from "../../lib/themes";
-import { initials } from "../layout/Visuals";
+import { animalFor, spriteOf } from "../../lib/animals";
 import type { GraphRow, GraphSegment } from "../../types/git";
 
-export const LANE_W = 18;
-export const ROW_H = 28;
-const NODE_R = 8;
+export const LANE_W = 28;
+export const ROW_H = 34;
+const NODE_R = 12;
 export const laneColor = laneVar;
 export const laneX = (col: number) => LANE_W / 2 + col * LANE_W;
 
@@ -55,11 +55,10 @@ export const GraphCell = memo(function GraphCell({ row, width, selected, hoverLa
   const dimSeg = (i: number) => (hoverLane !== null && i !== hoverLane ? 0.3 : 1);
   const showAvatar = !row.isWip && !row.isMerge && !isStash;
 
+  const animal = showAvatar ? animalFor(row.commit.authorName, row.commit.authorEmail) : null;
   return (
-    <svg
-      width={width} height={ROW_H} className="shrink-0" style={{ overflow: "visible" }}
-      onMouseEnter={() => onHoverLane(row.colorIdx)} onMouseLeave={() => onHoverLane(null)}
-    >
+    <div className="relative shrink-0" style={{ width, height: ROW_H }} onMouseEnter={() => onHoverLane(row.colorIdx)} onMouseLeave={() => onHoverLane(null)}>
+    <svg width={width} height={ROW_H} className="absolute left-0 top-0" style={{ overflow: "visible" }}>
       {connect && !row.isWip && (
         <line x1={0} x2={cx} y1={cy} y2={cy} strokeWidth={1} strokeOpacity={0.55 * dimSeg(row.colorIdx)} style={{ stroke: color }} />
       )}
@@ -84,27 +83,38 @@ export const GraphCell = memo(function GraphCell({ row, width, selected, hoverLa
         ) : (
           <>
             {isHead && <circle cx={cx} cy={cy} r={NODE_R + 3} fill="none" className="head-glow" style={{ stroke: cv("accent") }} strokeWidth={1.75} />}
-            <circle
-              cx={cx} cy={cy} r={NODE_R} className={isHead ? "head-glow" : undefined} strokeWidth={2}
-              style={{ fill: row.isMerge ? cv("app") : color, stroke: color }}
-            />
+            {!showAvatar && (
+              <circle
+                cx={cx} cy={cy} r={row.isMerge ? NODE_R - 3 : NODE_R} className={isHead ? "head-glow" : undefined} strokeWidth={2}
+                style={{ fill: row.isMerge ? cv("app") : color, stroke: color }}
+              />
+            )}
             {row.isMerge ? (
               <g transform={`translate(${cx - 5.5} ${cy - 5.5}) scale(0.46)`} fill="none" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" style={{ stroke: color }}>
                 <circle cx={18} cy={18} r={3} />
                 <circle cx={6} cy={6} r={3} />
                 <path d="M6 21V9a9 9 0 0 0 9 9" />
               </g>
-            ) : showAvatar ? (
-              <text
-                x={cx} y={cy} textAnchor="middle" dominantBaseline="central" fontSize={7.5} fontWeight={700}
-                style={{ fill: cv("app"), pointerEvents: "none", userSelect: "none" }}
-              >
-                {initials(row.commit.authorName).slice(0, 2)}
-              </text>
             ) : null}
           </>
         )}
       </g>
     </svg>
+    {animal && (
+      <span
+        className={`pointer-events-none absolute overflow-hidden rounded-full ${isHead ? "head-glow" : ""}`}
+        style={{
+          left: cx - NODE_R, top: cy - NODE_R, width: NODE_R * 2, height: NODE_R * 2,
+          boxSizing: "border-box", border: `2.5px solid ${color}`, background: animal.bg, opacity: dimSeg(row.colorIdx),
+          boxShadow: "0 0 0 1.5px rgb(var(--c-app))",
+        }}
+      >
+        <img
+          src={spriteOf(animal).href} alt="" draggable={false}
+          style={{ position: "absolute", left: "-22%", top: "-20%", width: "145%", height: "145%", maxWidth: "none" }}
+        />
+      </span>
+    )}
+    </div>
   );
 });

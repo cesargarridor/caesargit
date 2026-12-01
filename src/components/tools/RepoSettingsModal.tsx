@@ -92,7 +92,7 @@ export default function RepoSettingsModal({ onClose }: ToolProps) {
         {remotes.data?.map((r) => (
           <div key={r.name} className="flex items-center gap-3 rounded-md border border-line bg-panel px-3 py-1.5">
             <span className="w-20 shrink-0 font-semibold text-gray-100">{r.name}</span>
-            <span className="truncate font-mono text-[11px] text-gray-400" title={r.fetchUrl}>{r.fetchUrl}</span>
+            <span className="truncate font-mono text-[13px] text-gray-400" title={r.fetchUrl}>{r.fetchUrl}</span>
           </div>
         ))}
       </section>

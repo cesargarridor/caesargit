@@ -35,6 +35,8 @@ pub fn is_relevant(root: &Path, path: &Path) -> bool {
             }
             None => false,
         },
+        // carpetas de compilación/dependencias (casi siempre ignoradas): evitan tormentas de eventos
+        Some(first) if first == "node_modules" || first == "target" => false,
         Some(_) => true,
         None => false,
     }

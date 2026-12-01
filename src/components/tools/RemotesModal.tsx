@@ -71,8 +71,8 @@ export default function RemotesModal({ onClose }: ToolProps) {
               <div className="flex items-center gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="font-semibold text-gray-100">{r.name}</div>
-                  <div className="truncate font-mono text-[11px] text-gray-400" title={r.fetchUrl}>{r.fetchUrl}</div>
-                  {r.pushUrl !== r.fetchUrl && <div className="truncate font-mono text-[11px] text-gray-500" title={r.pushUrl}>push: {r.pushUrl}</div>}
+                  <div className="truncate font-mono text-[13px] text-gray-400" title={r.fetchUrl}>{r.fetchUrl}</div>
+                  {r.pushUrl !== r.fetchUrl && <div className="truncate font-mono text-[13px] text-gray-500" title={r.pushUrl}>push: {r.pushUrl}</div>}
                 </div>
                 <Btn small onClick={() => startEdit(r)} title="Editar"><Pencil size={12} /></Btn>
                 <Btn small onClick={() => del(r)} title="Eliminar"><Trash2 size={12} className="text-git-deleted" /></Btn>

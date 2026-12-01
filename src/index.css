@@ -15,8 +15,8 @@
   --lane-0: 0 199 160; --lane-1: 77 163 255; --lane-2: 245 165 36; --lane-3: 176 124 255; --lane-4: 255 92 138;
   --lane-5: 240 85 106; --lane-6: 63 209 124; --lane-7: 255 138 61; --lane-8: 34 211 238; --lane-9: 229 208 79;
   /* densidad estilo GitKraken */
-  --h-tab: 44px; --h-toolbar: 48px; --h-row: 28px; --h-status: 28px;
-  font-size: 13px;
+  --h-tab: 46px; --h-toolbar: 56px; --h-row: 34px; --h-status: 30px;
+  font-size: 16px;
   --safe-top: 0px;
 }
 html.is-mac { --safe-top: 36px; }
@@ -31,7 +31,7 @@ body,
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
 }
-body { letter-spacing: -0.003em; font-size: 13px; }
+body { letter-spacing: -0.003em; font-size: 14px; }
 
 /* selección = acento 18 % + borde izquierdo 2 px; hover = +4 % de luz */
 .row-selected { background: rgb(var(--c-accent) / .18); box-shadow: inset 2px 0 0 rgb(var(--c-accent)); }
@@ -96,3 +96,7 @@ input:focus-visible {
     transition-duration: .01ms !important;
   }
 }
+
+/* barra de carga indeterminada */
+@keyframes load-slide { 0% { left: -35%; } 100% { left: 100%; } }
+.load-bar { animation: load-slide 1s ease-in-out infinite; box-shadow: 0 0 8px rgb(var(--c-accent) / .8); }

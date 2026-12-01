@@ -26,7 +26,7 @@ function List({ items, onClose, sub }: { items: MenuItem[]; onClose: () => void;
               className={`flex w-full items-center gap-2 px-3 py-1 text-left hover:bg-panel disabled:opacity-40 ${it.danger ? "text-git-deleted" : "text-gray-200 hover:text-amber"}`}
             >
               <span className="flex-1 whitespace-nowrap">{it.label}</span>
-              {it.hint && <span className="font-mono text-[10px] text-gray-500">{it.hint}</span>}
+              {it.hint && <span className="font-mono text-[12px] text-gray-500">{it.hint}</span>}
               {it.children && <ChevronRight size={12} className="text-gray-500" />}
             </button>
             {it.children && open === i && <List items={it.children} onClose={onClose} sub />}

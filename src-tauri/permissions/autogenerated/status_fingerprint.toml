@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-status-fingerprint"
+description = "Enables the status_fingerprint command without any pre-configured scope."
+commands.allow = ["status_fingerprint"]
+
+[[permission]]
+identifier = "deny-status-fingerprint"
+description = "Denies the status_fingerprint command without any pre-configured scope."
+commands.deny = ["status_fingerprint"]

@@ -85,7 +85,7 @@ function ToolBtn(props: {
         disabled={props.disabled} onClick={props.onMain} title={props.title ?? props.label}
       >
         <span className="flex items-center gap-1">{props.icon}{props.badge}</span>
-        <span className="text-[10px] leading-none text-gray-400">{props.label}</span>
+        <span className="text-[12px] leading-none text-gray-400">{props.label}</span>
       </button>
       {props.menu && (
         <button
@@ -136,7 +136,7 @@ function InlinePopover(props: { kind: PopKind; x: number; onClose: () => void })
     <div ref={box} style={{ left: Math.max(8, props.x) }}
       className="fixed top-[calc(var(--h-tab)+var(--h-toolbar)+4px)] z-40 w-[300px] rounded-md border border-line bg-elev p-3 shadow-pop animate-pop-in"
       onKeyDown={(e) => { if (e.key === "Escape") props.onClose(); }}>
-      <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-gray-400">{title}</div>
+      <div className="mb-2 text-[13px] font-semibold uppercase tracking-wide text-gray-400">{title}</div>
       <input ref={ref} value={name} placeholder={ph} onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter") void submit(); }}
         className="w-full rounded border border-line bg-app px-2 py-1.5 text-xs outline-none focus:border-amber" />
@@ -157,7 +157,7 @@ function InlinePopover(props: { kind: PopKind; x: number; onClose: () => void })
           )}
         </>
       )}
-      <div className="mt-2 text-right text-[10px] text-gray-500">Enter confirma · Esc cancela</div>
+      <div className="mt-2 text-right text-[12px] text-gray-500">Enter confirma · Esc cancela</div>
     </div>
   );
 }
@@ -290,11 +290,11 @@ export function ActionToolbar() {
         <ToolBtn
           icon={<ArrowDown size={17} strokeWidth={1.75} />} label="Pull" disabled={off}
           title={`Pull (${modeName[pullMode]})`} onMain={() => void gitActions.pull()} menu={pullMenu}
-          badge={status && status.behind > 0 ? <span className="font-mono text-[10px] text-sky-400">{status.behind}</span> : null}
+          badge={status && status.behind > 0 ? <span className="font-mono text-[12px] text-sky-400">{status.behind}</span> : null}
         />
         <ToolBtn
           icon={<ArrowUp size={17} strokeWidth={1.75} />} label="Push" disabled={off} onMain={() => void gitActions.push(false)} menu={pushMenu}
-          badge={status && status.ahead > 0 ? <span className="font-mono text-[10px] text-amber">{status.ahead}</span> : null}
+          badge={status && status.ahead > 0 ? <span className="font-mono text-[12px] text-amber">{status.ahead}</span> : null}
         />
         <Divider />
         <ToolBtn icon={<GitBranch size={17} strokeWidth={1.75} />} label="Branch" disabled={off} title="Crear rama (⌘B)"
@@ -312,7 +312,7 @@ export function ActionToolbar() {
 
         <div className="ml-auto flex items-center gap-1.5">
           {status?.upstream && (
-            <span className="font-mono text-[11px] text-gray-400" title={`Upstream: ${status.upstream}`}>
+            <span className="font-mono text-[13px] text-gray-400" title={`Upstream: ${status.upstream}`}>
               <span className={status.ahead ? "text-amber" : ""}>↑{status.ahead}</span>{" "}
               <span className={status.behind ? "text-sky-400" : ""}>↓{status.behind}</span>
             </span>
@@ -324,7 +324,7 @@ export function ActionToolbar() {
             className="flex h-8 items-center gap-2 rounded border border-line bg-app px-2.5 text-xs text-gray-400 hover:border-amber/50 disabled:opacity-40"
             disabled={off} onClick={() => window.dispatchEvent(new CustomEvent(SEARCH_EVENT))} title="Buscar commits (⌘F)"
           >
-            <Search size={13} /> Buscar <kbd className="font-mono text-[10px] text-gray-500">⌘F</kbd>
+            <Search size={13} /> Buscar <kbd className="font-mono text-[12px] text-gray-500">⌘F</kbd>
           </button>
           <button className="rounded p-1.5 text-gray-400 hover:bg-elev hover:text-amber" title="Preferencias"
             onClick={() => st().setModal({ kind: "preferences" })}><Settings size={15} /></button>

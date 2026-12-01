@@ -60,18 +60,18 @@ export default function ReflogModal({ onClose }: ToolProps) {
           <div key={e.selector} className="border-b border-line/60 last:border-0">
             <button onClick={() => setOpen(open === e.selector ? null : e.selector)}
               className={`flex w-full items-center gap-3 px-3 py-1.5 text-left transition hover:bg-line/50 ${open === e.selector ? "bg-amber/10" : ""}`}>
-              <span className="w-24 shrink-0 font-mono text-[11px] text-amber">{e.selector}</span>
-              <span className="w-16 shrink-0 font-mono text-[11px] text-gray-400">{shortSha(e.sha)}</span>
-              <span className="w-20 shrink-0 truncate rounded bg-line px-1.5 text-center text-[10px] text-gray-300">{e.action}</span>
+              <span className="w-24 shrink-0 font-mono text-[13px] text-amber">{e.selector}</span>
+              <span className="w-16 shrink-0 font-mono text-[13px] text-gray-400">{shortSha(e.sha)}</span>
+              <span className="w-20 shrink-0 truncate rounded bg-line px-1.5 text-center text-[12px] text-gray-300">{e.action}</span>
               <span className="min-w-0 flex-1 truncate text-gray-200">{e.message}</span>
-              <span className="shrink-0 text-[10px] text-gray-500">{new Date(e.date).toLocaleString()}</span>
+              <span className="shrink-0 text-[12px] text-gray-500">{new Date(e.date).toLocaleString()}</span>
             </button>
             {open === e.selector && (
               <div className="flex flex-wrap items-center gap-2 bg-panel px-3 py-2 animate-fade-in">
                 <Btn small variant={mode === "hard" ? "danger" : "ghost"} onClick={() => reset(e)}><RotateCcw size={11} /> Reset to this ({mode})</Btn>
                 <Btn small onClick={() => checkout(e)}>Checkout</Btn>
                 <Btn small onClick={() => branch(e)}><GitBranchPlus size={11} /> Create branch here</Btn>
-                <span className="ml-auto text-[11px] text-gray-500">{MODE_DESC[mode]}</span>
+                <span className="ml-auto text-[13px] text-gray-500">{MODE_DESC[mode]}</span>
               </div>
             )}
           </div>

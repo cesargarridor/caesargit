@@ -72,12 +72,12 @@ export default function WorktreesModal({ onClose }: ToolProps) {
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <span className="font-semibold text-gray-100">{w.branch ?? (w.detached ? "HEAD desacoplado" : "—")}</span>
-                <span className="font-mono text-[11px] text-gray-500">{shortSha(w.sha)}</span>
-                {w.isMain && <span className="rounded bg-amber/15 px-1.5 text-[10px] text-amber">principal</span>}
-                {w.locked && <span className="flex items-center gap-1 rounded bg-git-modified/15 px-1.5 text-[10px] text-git-modified"><Lock size={9} />{w.lockReason || "bloqueado"}</span>}
-                {w.prunable && <span className="rounded bg-git-deleted/15 px-1.5 text-[10px] text-git-deleted">obsoleto</span>}
+                <span className="font-mono text-[13px] text-gray-500">{shortSha(w.sha)}</span>
+                {w.isMain && <span className="rounded bg-amber/15 px-1.5 text-[12px] text-amber">principal</span>}
+                {w.locked && <span className="flex items-center gap-1 rounded bg-git-modified/15 px-1.5 text-[12px] text-git-modified"><Lock size={9} />{w.lockReason || "bloqueado"}</span>}
+                {w.prunable && <span className="rounded bg-git-deleted/15 px-1.5 text-[12px] text-git-deleted">obsoleto</span>}
               </div>
-              <div className="truncate font-mono text-[11px] text-gray-400" title={w.path}>{w.path}</div>
+              <div className="truncate font-mono text-[13px] text-gray-400" title={w.path}>{w.path}</div>
             </div>
             {!w.prunable && <Btn small onClick={() => { void useRepoStore.getState().openRepo(w.path); onClose?.(); }}><ExternalLink size={11} /> Abrir</Btn>}
             {!w.isMain && (w.locked
@@ -103,7 +103,7 @@ export default function WorktreesModal({ onClose }: ToolProps) {
           <Btn onClick={pick}><FolderOpen size={13} /> Examinar</Btn>
         </div>
       </Field>
-      {dest && <div className="truncate font-mono text-[11px] text-gray-500">{dest}</div>}
+      {dest && <div className="truncate font-mono text-[13px] text-gray-500">{dest}</div>}
       <Btn variant="primary" onClick={create} busy={busy === "add"} disabled={!branch.trim() || !parent}>Crear worktree</Btn>
     </Modal>
   );

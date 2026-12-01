@@ -36,14 +36,14 @@ export default function ActivityLogModal({ onClose }: ToolProps) {
         {rows.map((e) => (
           <div key={e.id} className="group flex items-start gap-3 border-b border-line/60 px-3 py-1.5 last:border-0 hover:bg-line/40">
             <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${e.ok ? "bg-git-added" : "bg-git-deleted"}`} title={e.ok ? "OK" : "Error"} />
-            <span className="w-16 shrink-0 font-mono text-[10px] text-gray-500">{new Date(e.timestampMs).toLocaleTimeString()}</span>
-            <span className={`w-12 shrink-0 rounded px-1 text-center text-[10px] ${e.kind === "write" ? "bg-amber/15 text-amber" : "bg-line text-gray-400"}`}>{e.kind === "write" ? "escribe" : "lee"}</span>
+            <span className="w-16 shrink-0 font-mono text-[12px] text-gray-500">{new Date(e.timestampMs).toLocaleTimeString()}</span>
+            <span className={`w-12 shrink-0 rounded px-1 text-center text-[12px] ${e.kind === "write" ? "bg-amber/15 text-amber" : "bg-line text-gray-400"}`}>{e.kind === "write" ? "escribe" : "lee"}</span>
             <div className="min-w-0 flex-1">
-              <div className="break-all font-mono text-[11px] text-gray-200">{e.command}</div>
-              {e.error && <div className="mt-0.5 text-[11px] text-git-deleted">{e.error}</div>}
+              <div className="break-all font-mono text-[13px] text-gray-200">{e.command}</div>
+              {e.error && <div className="mt-0.5 text-[13px] text-git-deleted">{e.error}</div>}
             </div>
-            <span className="w-20 shrink-0 truncate text-right text-[10px] text-gray-500" title={e.repo}>{e.repo}</span>
-            <span className="w-14 shrink-0 text-right font-mono text-[10px] text-gray-400">{e.durationMs} ms</span>
+            <span className="w-20 shrink-0 truncate text-right text-[12px] text-gray-500" title={e.repo}>{e.repo}</span>
+            <span className="w-14 shrink-0 text-right font-mono text-[12px] text-gray-400">{e.durationMs} ms</span>
             <button onClick={() => copy(e.command)} className="shrink-0 text-gray-600 opacity-0 transition hover:text-amber group-hover:opacity-100" title="Copiar comando"><Copy size={12} /></button>
           </div>
         ))}

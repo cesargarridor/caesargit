@@ -78,7 +78,7 @@ export default function GitflowModal({ onClose }: ToolProps) {
       )}
       {data?.initialized && (
         <div className="space-y-4 animate-fade-in">
-          <div className="flex gap-3 text-[11px] text-gray-400">
+          <div className="flex gap-3 text-[13px] text-gray-400">
             <span>producción <span className="font-mono text-amber">{data.config.master}</span></span>
             <span>desarrollo <span className="font-mono text-amber">{data.config.develop}</span></span>
             {data.current && <span className="ml-auto">actual: <span className="font-mono text-gray-100">{data.current.kind}/{data.current.name}</span></span>}
@@ -105,7 +105,7 @@ export default function GitflowModal({ onClose }: ToolProps) {
               {data.support.map((n) => <div key={n} className="font-mono text-gray-300">{data.config.support}{n}</div>)}
             </div>
           )}
-          <p className="text-[11px] text-gray-500">Los conflictos al finalizar dejan el merge en curso: resuélvelos desde el banner.</p>
+          <p className="text-[13px] text-gray-500">Los conflictos al finalizar dejan el merge en curso: resuélvelos desde el banner.</p>
         </div>
       )}
     </Modal>

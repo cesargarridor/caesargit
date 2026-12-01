@@ -54,7 +54,7 @@ export function ViewToggle({ className = "" }: { className?: string }) {
   const set = useDiffPrefs((s) => s.set);
   const b = (v: FileView, Icon: typeof List, label: string) => (
     <button onClick={() => set({ fileView: v })} title={label}
-      className={`flex items-center gap-1 px-1.5 py-0.5 text-[10px] normal-case ${fileView === v ? "bg-elev text-amber" : "text-gray-400 hover:text-gray-200"}`}>
+      className={`flex items-center gap-1 px-1.5 py-0.5 text-[12px] normal-case ${fileView === v ? "bg-elev text-amber" : "text-gray-400 hover:text-gray-200"}`}>
       <Icon size={11} /> {label}
     </button>
   );
@@ -95,7 +95,7 @@ export function FileList<T extends { path: string }>({ items, view, renderFile, 
             <Folder size={12} className="text-amber" />
             <span className="min-w-0 flex-1 truncate" title={n.path}>{n.name}</span>
             <span className="hidden group-hover:flex">{renderDirActions?.(n.path, n.files)}</span>
-            <span className="text-[10px] text-gray-500">{n.files.length}</span>
+            <span className="text-[12px] text-gray-500">{n.files.length}</span>
           </div>
           {!closed && rec(n.children, depth + 1)}
         </div>

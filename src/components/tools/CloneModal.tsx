@@ -79,7 +79,7 @@ export default function CloneModal({ onClose }: ToolProps) {
           <input className={inputCls} value={branch} disabled={busy} placeholder="por defecto del remoto" onChange={(e) => setBranch(e.target.value)} />
         </Field>
       </div>
-      {dest && <div className="truncate font-mono text-[11px] text-gray-500">{dest}</div>}
+      {dest && <div className="truncate font-mono text-[13px] text-gray-500">{dest}</div>}
       <div className="flex gap-6">
         <Check checked={shallow} onChange={setShallow} disabled={busy}>Shallow (depth 1)</Check>
         <Check checked={recursive} onChange={setRecursive} disabled={busy}>Con submódulos (recursive)</Check>
@@ -89,7 +89,7 @@ export default function CloneModal({ onClose }: ToolProps) {
           <div className="h-1.5 overflow-hidden rounded bg-line">
             <div className="h-full bg-amber transition-all duration-300" style={{ width: `${Math.min(100, progress?.percent ?? 0)}%` }} />
           </div>
-          <div className="flex justify-between text-[11px] text-gray-500">
+          <div className="flex justify-between text-[13px] text-gray-500">
             <span className="truncate">{progress?.message ?? "Iniciando…"}</span>
             <span className="font-mono">{Math.round(progress?.percent ?? 0)}%</span>
           </div>

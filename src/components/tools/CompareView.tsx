@@ -42,15 +42,15 @@ export default function CompareView({ a, b, onClose }: ToolProps & { a: string; 
       {list.length > 0 && (
         <div className="flex h-[62vh] gap-3">
           <div className="w-72 shrink-0 overflow-auto rounded-md border border-line">
-            <div className="sticky top-0 border-b border-line bg-panel px-3 py-1.5 text-[11px] text-gray-400">
+            <div className="sticky top-0 border-b border-line bg-panel px-3 py-1.5 text-[13px] text-gray-400">
               {list.length} archivos · <span className="text-git-added">+{totals.add}</span> <span className="text-git-deleted">−{totals.del}</span>
             </div>
             {list.map((f) => (
               <button key={f.path} onClick={() => setSel(f.path)} title={f.path}
                 className={`flex w-full items-center gap-2 border-l-2 px-3 py-1 text-left transition hover:bg-line/50 ${sel === f.path ? "border-amber bg-amber/10" : "border-transparent"}`}>
-                <span className={`w-3 shrink-0 font-mono text-[10px] font-bold ${STATUS_CLS[f.status[0]] ?? "text-gray-400"}`}>{f.status[0]}</span>
+                <span className={`w-3 shrink-0 font-mono text-[12px] font-bold ${STATUS_CLS[f.status[0]] ?? "text-gray-400"}`}>{f.status[0]}</span>
                 <span className="min-w-0 flex-1 truncate">{f.path}</span>
-                <span className="shrink-0 font-mono text-[10px] text-gray-500">+{f.additions} −{f.deletions}</span>
+                <span className="shrink-0 font-mono text-[12px] text-gray-500">+{f.additions} −{f.deletions}</span>
               </button>
             ))}
           </div>

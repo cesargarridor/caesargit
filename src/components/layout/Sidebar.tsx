@@ -78,11 +78,11 @@ function Section(props: {
   return (
     <div>
       <button
-        className="flex h-[26px] w-full items-center gap-1.5 px-2 text-[11px] font-semibold uppercase tracking-wide text-gray-400 hover:text-gray-100"
+        className="flex h-9 w-full items-center gap-2 border-y border-line bg-elev/70 px-3 text-[13px] font-bold uppercase tracking-wide text-gray-100 hover:bg-elev"
         onClick={() => setOpen(!isOpen)} onContextMenu={(e) => { e.stopPropagation(); props.onMenu(e); }}>
-        {isOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-        {props.icon}{props.title}
-        <span className="ml-auto rounded bg-line/70 px-1.5 font-mono text-[10px] text-gray-400">{props.count}</span>
+        {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+        <span className="text-amber">{props.icon}</span>{props.title}
+        <span className="ml-auto rounded-full bg-amber/20 px-2 font-mono text-[12px] font-semibold text-amber">{props.count}</span>
       </button>
       {isOpen && <div className="pb-1">{props.children}</div>}
     </div>
@@ -398,7 +398,7 @@ export function Sidebar() {
     setSel([b.name]); setAnchor(b.name); select(b.sha);
   };
 
-  const soloTag = (name: string) => (soloRef === name ? <span className="ml-1 text-[9px] font-semibold uppercase text-amber">solo</span> : null);
+  const soloTag = (name: string) => (soloRef === name ? <span className="ml-1 text-[11px] font-semibold uppercase text-amber">solo</span> : null);
 
   const localRow = (b: BranchInfo, depth: number, label?: string) => (
     <Row key={"l:" + b.name} depth={depth} selected={sel.includes(b.name)} dim={hiddenRefs.includes(b.name)} bold={b.isHead}
@@ -408,7 +408,7 @@ export function Sidebar() {
       label={<>{label ?? b.name}{soloTag(b.name)}</>}
       right={<span className="flex items-center gap-1">{colorDot(b.name)}
         {(b.ahead > 0 || b.behind > 0) && (
-          <span className="font-mono text-[10px] text-gray-400">
+          <span className="font-mono text-[12px] text-gray-400">
             {b.ahead > 0 && <span className="text-amber">↑{b.ahead}</span>}{b.behind > 0 && <span className="ml-1 text-sky-400">↓{b.behind}</span>}
           </span>)}</span>}
       actions={visBtns(b.name)}
@@ -471,12 +471,12 @@ export function Sidebar() {
       </div>
       <div className="flex-1 overflow-y-auto" onContextMenu={(e) => open(e, sectionMenu())}>
         {showSec("pinned") && pinnedBranches.length > 0 && (
-          <Section title="Pinned" count={pinnedBranches.length} icon={<Pin size={11} />} onMenu={(e) => open(e, sectionMenu())}>
+          <Section title="Pinned" count={pinnedBranches.length} icon={<Pin size={16} />} onMenu={(e) => open(e, sectionMenu())}>
             {pinnedBranches.map((b) => (b.isRemote ? remoteRow(b, b.remote ?? b.name.split("/")[0], 0, b.name) : localRow(b, 0)))}
           </Section>
         )}
         {showSec("local") && (
-          <Section title="Local" count={local.length} icon={<GitBranch size={11} />} forceOpen={!!q}
+          <Section title="Local" count={local.length} icon={<GitBranch size={16} />} forceOpen={!!q}
             onMenu={(e) => open(e, sectionMenu([
               { label: "Create branch…", onClick: () => void gitActions.createBranch() },
               { label: "Hide all in graph", disabled: allHidden(local.map((b) => b.name)), onClick: () => st().hideRefs(local.map((b) => b.name), true) },
@@ -486,7 +486,7 @@ export function Sidebar() {
           </Section>
         )}
         {showSec("remote") && (
-          <Section title="Remote" count={remotesF.length} icon={<Cloud size={11} />} forceOpen={!!q}
+          <Section title="Remote" count={remotesF.length} icon={<Cloud size={16} />} forceOpen={!!q}
             onMenu={(e) => open(e, sectionMenu([
               { label: "Add remote…", onClick: () => void addRemote() },
               { label: "Hide all in graph", disabled: allHidden(remoteBranchNames), onClick: () => st().hideRefs(remoteBranchNames, true) },
@@ -500,7 +500,7 @@ export function Sidebar() {
                 <div key={remote}>
                   <Row icon={isOpen ? <ChevronDown size={11} className="shrink-0 text-gray-500" /> : <ChevronRight size={11} className="shrink-0 text-gray-500" />}
                     label={<span className="flex items-center gap-1.5 font-medium text-gray-300"><Cloud size={12} className="text-gray-500" />{remote}</span>}
-                    right={<span className="font-mono text-[10px] text-gray-500">{bs.length}</span>}
+                    right={<span className="font-mono text-[12px] text-gray-500">{bs.length}</span>}
                     onClick={() => setFolders({ ...folders, [key]: !isOpen })} onContextMenu={(e) => open(e, remoteHeaderMenu(remote))} />
                   {isOpen && renderTree(tree, 1, remote + "/", (b, d, label) => remoteRow(b, remote, d, label))}
                 </div>
@@ -509,7 +509,7 @@ export function Sidebar() {
           </Section>
         )}
         {showSec("tags") && (
-          <Section title="Tags" count={tags.length} icon={<TagIcon size={11} />} defaultOpen={false} forceOpen={!!q}
+          <Section title="Tags" count={tags.length} icon={<TagIcon size={16} />} defaultOpen={false} forceOpen={!!q}
             onMenu={(e) => open(e, sectionMenu([
               { label: "Push all tags", onClick: () => void st().act("push_all_tags", { remote: firstRemote }) },
               { label: "Hide all in graph", onClick: () => st().hideRefs(t.tags.map((x) => x.name), true) },
@@ -524,7 +524,7 @@ export function Sidebar() {
           </Section>
         )}
         {showSec("stashes") && (
-          <Section title="Stashes" count={stashes.length} icon={<Archive size={11} />} defaultOpen={false} forceOpen={!!q}
+          <Section title="Stashes" count={stashes.length} icon={<Archive size={16} />} defaultOpen={false} forceOpen={!!q}
             onMenu={(e) => open(e, sectionMenu([
               { label: t.repoPrefs.hideStashesInGraph ? "Show stashes in graph" : "Hide stashes in graph",
                 onClick: () => { st().setRepoPrefs({ hideStashesInGraph: !t.repoPrefs.hideStashesInGraph }); void st().refresh(); } },
@@ -539,29 +539,29 @@ export function Sidebar() {
           </Section>
         )}
         {showSec("submodules") && (
-          <Section title="Submodules" count={subs.length} icon={<Boxes size={11} />} defaultOpen={false} forceOpen={!!q}
+          <Section title="Submodules" count={subs.length} icon={<Boxes size={16} />} defaultOpen={false} forceOpen={!!q}
             onMenu={(e) => open(e, sectionMenu(subHeaderMenu()))}>
             {subs.map((x) => (
               <Row key={x.path} title={`${x.url}\n${x.path}`} icon={<Boxes size={12} className="shrink-0 text-gray-500" />} label={x.name}
-                right={x.status !== "ok" ? <span className={`text-[9px] uppercase ${x.status === "conflict" ? "text-git-conflict" : "text-git-modified"}`}>{x.status}</span> : undefined}
+                right={x.status !== "ok" ? <span className={`text-[11px] uppercase ${x.status === "conflict" ? "text-git-conflict" : "text-git-modified"}`}>{x.status}</span> : undefined}
                 onDoubleClick={() => { if (x.status !== "uninitialized") void st().openRepo(subPath(x)); }}
                 onContextMenu={(e) => open(e, subMenu(x))} />
             ))}
           </Section>
         )}
         {showSec("worktrees") && (
-          <Section title="Worktrees" count={wts.length} icon={<GitFork size={11} />} defaultOpen={false} forceOpen={!!q}
+          <Section title="Worktrees" count={wts.length} icon={<GitFork size={16} />} defaultOpen={false} forceOpen={!!q}
             onMenu={(e) => open(e, sectionMenu(wtHeaderMenu()))}>
             {wts.map((w) => (
               <Row key={w.path} title={w.path} icon={w.locked ? <Lock size={12} className="shrink-0 text-git-modified" /> : <FolderGit2 size={12} className="shrink-0 text-gray-500" />}
-                label={<>{baseName(w.path)}{w.branch && <span className="ml-1.5 font-mono text-[10px] text-gray-500">{w.branch}</span>}</>}
-                right={w.isMain ? <span className="text-[9px] uppercase text-gray-500">main</span> : w.prunable ? <span className="text-[9px] uppercase text-git-deleted">prunable</span> : undefined}
+                label={<>{baseName(w.path)}{w.branch && <span className="ml-1.5 font-mono text-[12px] text-gray-500">{w.branch}</span>}</>}
+                right={w.isMain ? <span className="text-[11px] uppercase text-gray-500">main</span> : w.prunable ? <span className="text-[11px] uppercase text-git-deleted">prunable</span> : undefined}
                 onDoubleClick={() => { if (!w.isMain) void st().openRepo(w.path); }}
                 onContextMenu={(e) => open(e, wtMenu(w))} />
             ))}
           </Section>
         )}
-        {t.status?.detached && <div className="px-3 py-2 text-[11px] text-gray-500">HEAD desacoplado</div>}
+        {t.status?.detached && <div className="px-3 py-2 text-[13px] text-gray-500">HEAD desacoplado</div>}
       </div>
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
     </div>

@@ -21,7 +21,7 @@ export interface Theme {
 export const LANE_COUNT = 10;
 
 export const THEMES: Theme[] = [
-  { id: "gitkraken", name: "GitKraken Dark", dark: true, bg: "#1C1E23", panel: "#272A31", elev: "#32363F", line: "#383B41", text: "#C6C7C8", accent: "#4D88FF",
+  { id: "gitkraken", name: "GitKraken Dark", dark: true, bg: "#22252B", panel: "#2D3139", elev: "#3A3F4A", line: "#474C58", text: "#F0F2F5", accent: "#4D88FF",
     // Paleta oficial del tema «GitKraken Dark» (app__bg0, panel__bg0/1, graph-color-0..9, core colors).
     git: ["#5CB85C", "#DE9B43", "#D9413D", "#4D88FF", "#C517B6"],
     lanes: ["#15A0BF", "#0669F7", "#8E00C2", "#C517B6", "#D90171", "#CD0101", "#F25D2E", "#F2CA33", "#7BD938", "#2ECE9D"] },
@@ -111,7 +111,7 @@ export function applyTheme(themeId: string, accentOverride: string | null) {
   set("--c-line", str(t.line ? parse(t.line) : mix(bg, text, 0.14)));
   set("--c-text", str(text));
   // Escala de texto (sustituye a gray-*): del texto hacia el fondo
-  const g: [string, number][] = [["50", 0], ["100", 0], ["200", 0.1], ["300", 0.25], ["400", 0.42], ["500", 0.58], ["600", 0.72]];
+  const g: [string, number][] = [["50", 0], ["100", 0], ["200", 0.04], ["300", 0.14], ["400", 0.28], ["500", 0.42], ["600", 0.58]];
   for (const [k, p] of g) set(`--c-gray-${k}`, str(mix(text, bg, p)));
   set("--c-accent", str(accent));
   set("--c-accent-hover", str(t.dark ? mix(accent, black, 0.2) : mix(accent, black, 0.25)));

@@ -103,6 +103,7 @@ pub fn run() {
             git::ext_b::repo_stats,
             git::commands::open_repo,
             git::commands::get_status,
+            git::commands::status_fingerprint,
             git::commands::get_graph,
             git::commands::search_commits,
             git::commands::list_branches,

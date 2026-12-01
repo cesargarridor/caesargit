@@ -135,7 +135,7 @@ function SidePane(props: {
           const on = choices[s.idx]?.[tone] ?? false;
           return (
             <div key={i} className={`my-1 border-l-2 ${border} ${on ? bg : ""}`}>
-              <label className="flex cursor-pointer items-center gap-2 px-3 py-0.5 font-sans text-[11px] text-gray-300">
+              <label className="flex cursor-pointer items-center gap-2 px-3 py-0.5 font-sans text-[13px] text-gray-300">
                 <input type="checkbox" className="accent-amber" checked={on} onChange={() => props.onToggle(s.idx)} />
                 <span>Conflicto {s.idx + 1}</span>
                 <span className="text-gray-500">{lines.length} línea{lines.length === 1 ? "" : "s"}</span>
@@ -305,14 +305,14 @@ export default function ThreeWayResolver({ path: initialPath, onClose }: Props) 
       </div>
       <div className="flex min-h-0 flex-1">
         <div className="w-56 shrink-0 overflow-y-auto border-r border-line bg-panel">
-          <div className="border-b border-line px-3 py-1 text-[11px] font-semibold tracking-wide text-gray-400">Conflicted files ({conflictFiles.length})</div>
+          <div className="border-b border-line px-3 py-1 text-[13px] font-semibold tracking-wide text-gray-400">Conflicted files ({conflictFiles.length})</div>
           {conflictFiles.length === 0 && <div className="p-3 text-xs text-git-added">Todo resuelto</div>}
           {conflictFiles.map((f) => (
             <button key={f.path} onClick={() => void switchFile(f.path)} title={f.path}
               className={`flex w-full items-center gap-2 px-3 py-1 text-left text-xs hover:bg-elev ${f.path === path ? "bg-elev text-amber" : "text-gray-200"}`}>
               <AlertTriangle size={12} className="shrink-0 text-git-conflict" />
               <span className="min-w-0 flex-1 truncate">{f.path}</span>
-              <span className="font-mono text-[10px] text-gray-500">{f.index}{f.worktree}</span>
+              <span className="font-mono text-[12px] text-gray-500">{f.index}{f.worktree}</span>
             </button>
           ))}
         </div>

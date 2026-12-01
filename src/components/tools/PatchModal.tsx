@@ -78,7 +78,7 @@ export default function PatchModal({ onClose, sha }: ToolProps & { sha?: string 
           {patch !== null && (
             <div className="space-y-2 animate-fade-in">
               <textarea readOnly value={patch.length > 200_000 ? patch.slice(0, 200_000) + "\n… (vista truncada)" : patch}
-                className="h-56 w-full resize-none rounded-md border border-line bg-app p-2 font-mono text-[11px] text-gray-200 outline-none" />
+                className="h-56 w-full resize-none rounded-md border border-line bg-app p-2 font-mono text-[13px] text-gray-200 outline-none" />
               <div className="flex gap-2">
                 <Btn variant="primary" onClick={saveFile}><Save size={12} /> Guardar como…</Btn>
                 <Btn onClick={copy}><Copy size={12} /> Copiar</Btn>
@@ -91,7 +91,7 @@ export default function PatchModal({ onClose, sha }: ToolProps & { sha?: string 
           <input ref={fileRef} type="file" accept=".patch,.diff,.txt" className="hidden" onChange={(e) => { void loadFile(e.target.files?.[0]); e.target.value = ""; }} />
           <Btn onClick={() => fileRef.current?.click()}><FileUp size={12} /> Elegir archivo…</Btn>
           <textarea value={text} onChange={(e) => { setText(e.target.value); setChecked(null); }} placeholder="…o pega aquí el contenido del parche"
-            className="h-52 w-full resize-none rounded-md border border-line bg-app p-2 font-mono text-[11px] text-gray-200 outline-none focus:border-amber/70" />
+            className="h-52 w-full resize-none rounded-md border border-line bg-app p-2 font-mono text-[13px] text-gray-200 outline-none focus:border-amber/70" />
           <Check checked={index} onChange={(v) => { setIndex(v); setChecked(null); }}>Aplicar también al índice (--index)</Check>
           <div className="flex items-center gap-2">
             <Btn onClick={doCheck} busy={busy} disabled={!text.trim()}>Comprobar</Btn>

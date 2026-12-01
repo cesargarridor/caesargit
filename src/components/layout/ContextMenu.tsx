@@ -30,7 +30,7 @@ function Items(props: { items: CtxItem[]; onClose: () => void; sub?: boolean }) 
               <span className="flex w-3 shrink-0 justify-center">{it.checked && <Check size={11} />}</span>
               {it.swatch && <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: it.swatch }} />}
               <span className="flex-1 truncate">{it.label}</span>
-              {it.hint && <span className="font-mono text-[10px] text-gray-500">{it.hint}</span>}
+              {it.hint && <span className="font-mono text-[12px] text-gray-500">{it.hint}</span>}
               {it.children && <ChevronRight size={11} className="text-gray-500" />}
             </button>
             {it.children && openSub === i && (

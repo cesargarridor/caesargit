@@ -51,7 +51,7 @@ export default function SettingsModal() {
         </div>
         <div className="space-y-6 overflow-auto p-4">
           <section>
-            <h3 className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-gray-500">Tema</h3>
+            <h3 className="mb-2 text-[12px] font-semibold uppercase tracking-wider text-gray-500">Tema</h3>
             <div className="grid grid-cols-3 gap-3">
               {THEMES.map((t) => {
                 const sel = t.id === themeId;
@@ -70,7 +70,7 @@ export default function SettingsModal() {
           </section>
 
           <section>
-            <h3 className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-gray-500">Color de acento</h3>
+            <h3 className="mb-2 text-[12px] font-semibold uppercase tracking-wider text-gray-500">Color de acento</h3>
             <div className="flex items-center gap-3 text-xs text-gray-300">
               <input type="color" value={effAccent} onChange={(e) => set({ accent: e.target.value })}
                 className="h-8 w-12 cursor-pointer rounded border border-line bg-transparent" aria-label="Acento personalizado" />
@@ -80,7 +80,7 @@ export default function SettingsModal() {
           </section>
 
           <section>
-            <h3 className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-gray-500">Actualizaciones</h3>
+            <h3 className="mb-2 text-[12px] font-semibold uppercase tracking-wider text-gray-500">Actualizaciones</h3>
             <div className="space-y-3 text-xs text-gray-300">
               <div className="flex items-center gap-3">
                 <span>Versión actual <span className="font-mono text-gray-100">{up.current || "—"}</span></span>

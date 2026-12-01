@@ -24,6 +24,7 @@ export interface RepoTab {
   loading: boolean;
   loadingMore: boolean;
   busy: number; // operaciones de escritura en curso
+  syncing: number; // recargas del estado en curso (barra de carga)
   undo: UndoState;
   worktrees: Worktree[];
   submodules: Submodule[];
@@ -116,7 +117,8 @@ interface RepoState {
   pickAndOpen: () => Promise<void>;
   closeTab: (id: string) => Promise<void>;
   setActive: (id: string) => void;
-  refresh: (id?: string) => Promise<void>;
+  /** `light`: solo estado (git status); recarga el grafo únicamente si cambia HEAD o aparece/desaparece el WIP. */
+  refresh: (id?: string, opts?: { light?: boolean }) => Promise<void>;
   loadMore: () => Promise<void>;
   run: <T = unknown>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
   /** run que traga el error (ya mostrado en toast); devuelve undefined si falla */
@@ -144,6 +146,27 @@ export function toAppError(e: unknown): AppError {
     return { code: "unknown", message: e };
   }
   return { code: "unknown", message: String(e) };
+}
+
+/** Comandos que solo tocan el working tree / índice: basta recargar el estado, no el grafo. */
+const LIGHT_CMDS = /^(stage_paths|unstage_paths|stage_all|unstage_all|apply_hunk|apply_lines|discard_paths|discard_all|clean_untracked|write_file|ignore_pattern|ignore_path)$/;
+
+/** Refleja al instante el stage/unstage en la lista local (luego confirma git status). */
+function optimisticStage(tab: RepoTab, cmd: string, args: Record<string, unknown>): RepoStatus | null {
+  const st = tab.status;
+  if (!st) return null;
+  const paths = new Set(((args.paths as string[] | undefined) ?? []).map(String));
+  const all = cmd === "stage_all" || cmd === "unstage_all";
+  if (!all && paths.size === 0) return null;
+  const stage = cmd === "stage_paths" || cmd === "stage_all";
+  return {
+    ...st,
+    files: st.files.map((f) => {
+      if (f.conflicted || (!all && !paths.has(f.path))) return f;
+      if (stage) return f.unstaged ? { ...f, index: f.worktree === "?" ? "A" : f.worktree, worktree: " ", staged: true, unstaged: false } : f;
+      return f.staged ? { ...f, worktree: f.index === "A" ? "?" : f.index, index: f.index === "A" ? "?" : " ", staged: false, unstaged: true } : f;
+    }),
+  };
 }
 
 const READ_ONLY = /^(get_|list_|search_|is_|blame_|file_history|last_commit_message|watch_|unwatch_|open_repo|resolve_conflict_preview|undo_state|bisect_status|flow_status|read_hook|show_file|read_file|compare_|create_patch|init_templates|check_merge|repo_stats|hook_templates|lfs_status|lfs_locks|open_in_|reveal_in_|run_difftool|run_mergetool|save_patch)/;
@@ -198,6 +221,7 @@ function loadRecents(): string[] {
 }
 
 let toastSeq = 0;
+const autoSelected = new Set<string>();
 const refreshTokens = new Map<string, number>();
 
 export const useRepoStore = create<RepoState>((set, get) => {
@@ -258,7 +282,7 @@ export const useRepoStore = create<RepoState>((set, get) => {
         }
         const tab: RepoTab = {
           info, status: null, rows: [], nextCursor: null, total: null, branches: [], tags: [],
-          stashes: [], selection: null, modal: null, loading: true, loadingMore: false, busy: 0,
+          stashes: [], selection: null, modal: null, loading: true, loadingMore: false, busy: 0, syncing: 0,
           undo: emptyUndo(), worktrees: [], submodules: [], remotes: [], graphFilter: emptyFilter(),
           selectedCommits: [], repoPrefs: getRepoPrefs(info.path), lastFetch: null,
         };
@@ -281,6 +305,7 @@ export const useRepoStore = create<RepoState>((set, get) => {
       if (!t) return;
       invoke("unwatch_repo", { repoPath: t.info.path }).catch(() => undefined);
       refreshTokens.delete(id);
+      autoSelected.delete(id);
       const tabs = get().tabs.filter((x) => x.info.id !== id);
       let activeId = get().activeId;
       if (activeId === id) {
@@ -407,15 +432,29 @@ export const useRepoStore = create<RepoState>((set, get) => {
     },
     setColumns: (columns) => get().setRepoPrefs({ columns }),
 
-    refresh: async (id) => {
+    refresh: async (id, opts) => {
       const tabId = id ?? get().activeId;
       const tab = get().tabs.find((t) => t.info.id === tabId);
       if (!tab) return;
       const token = (refreshTokens.get(tab.info.id) ?? 0) + 1;
       refreshTokens.set(tab.info.id, token);
       const repoPath = tab.info.path;
+      patchTab(tab.info.id, (t) => ({ syncing: t.syncing + 1 }));
       try {
         const status = await invoke<RepoStatus>("get_status", { repoPath });
+        if (refreshTokens.get(tab.info.id) !== token) return;
+        // fase 1: el estado (lista de archivos, WIP) se pinta al instante, sin esperar al grafo
+        patchTab(tab.info.id, (t) => ({
+          status,
+          selection: t.selection?.kind === "wip" && status.files.length === 0 ? null : t.selection,
+        }));
+        if (opts?.light) {
+          const hadWip = tab.rows.some((r) => r.isWip);
+          if (tab.rows.length > 0 && status.headSha === tab.status?.headSha && hadWip === status.files.length > 0) {
+            patchTab(tab.info.id, { loading: false });
+            return;
+          }
+        }
         const limit = Math.max(PAGE_SIZE, tab.rows.filter((r) => !r.isWip).length);
         const cur = get().tabs.find((t) => t.info.id === tab.info.id) ?? tab;
         const soft = <T,>(p: Promise<T>, d: T) => p.catch(() => d);
@@ -434,6 +473,14 @@ export const useRepoStore = create<RepoState>((set, get) => {
           // si la selección apuntaba a WIP y ya no hay cambios, limpiar
           let selection = t.selection;
           if (selection?.kind === "wip" && status.files.length === 0) selection = null;
+          // primera carga del repo: abrir directamente los cambios (WIP) o, si no hay, el último commit
+          if (!autoSelected.has(tab.info.id)) {
+            autoSelected.add(tab.info.id);
+            if (!selection) {
+              const head = page.rows.find((r) => !r.isWip);
+              selection = status.files.length > 0 ? { kind: "wip" } : head ? { kind: "commit", sha: head.commit.sha } : null;
+            }
+          }
           return {
             status, rows: page.rows, nextCursor: page.nextCursor, total: page.total,
             branches, tags, stashes, undo, worktrees, submodules, remotes, loading: false, selection,
@@ -444,6 +491,8 @@ export const useRepoStore = create<RepoState>((set, get) => {
           patchTab(tab.info.id, { loading: false });
           pushToast(toAppError(e).message);
         }
+      } finally {
+        patchTab(tab.info.id, (t) => ({ syncing: Math.max(0, t.syncing - 1) }));
       }
     },
 
@@ -471,6 +520,10 @@ export const useRepoStore = create<RepoState>((set, get) => {
       const id = tab.info.id;
       const write = !READ_ONLY.test(cmd);
       if (write) patchTab(id, (t) => ({ busy: t.busy + 1 }));
+      if (/^(stage_paths|unstage_paths|stage_all|unstage_all)$/.test(cmd)) {
+        const o = optimisticStage(tab, cmd, args);
+        if (o) patchTab(id, { status: o });
+      }
       try {
         const r = await invoke<T>(cmd, { repoPath: tab.info.path, ...args });
         if (cmd === "fetch" || cmd === "pull") patchTab(id, { lastFetch: Date.now() });
@@ -482,7 +535,7 @@ export const useRepoStore = create<RepoState>((set, get) => {
       } finally {
         if (write) {
           patchTab(id, (t) => ({ busy: Math.max(0, t.busy - 1) }));
-          void get().refresh(id);
+          void get().refresh(id, { light: LIGHT_CMDS.test(cmd) });
         }
       }
     },

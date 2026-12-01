@@ -62,7 +62,7 @@ function load(): Partial<DiffPrefs> {
 }
 
 export const useDiffPrefs = create<DiffPrefs>((set, get) => ({
-  mode: "hunk", ignoreWhitespace: false, context: 3, wordDiff: false, fileView: "path",
+  mode: "split", ignoreWhitespace: false, context: 3, wordDiff: false, fileView: "path",
   ...load(),
   set: (p) => {
     set(p);

@@ -99,7 +99,7 @@ export function RepoTabBar() {
             <FolderGit2 size={13} className="shrink-0 text-gray-500" />
             <span className="truncate font-medium">{name}</span>
             {t.status?.branch && (
-              <span className="flex items-center gap-1 font-mono text-[10px] text-amber">
+              <span className="flex items-center gap-1 font-mono text-[12px] text-amber">
                 <GitBranch size={10} />{t.status.branch}
               </span>
             )}

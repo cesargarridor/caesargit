@@ -12,12 +12,12 @@ export function UndoRedoButtons() {
       <button className={btn} disabled={!hasTab || !undoState.undoLabel} onClick={() => void undo()}
         title={undoState.undoLabel ? `Deshacer: ${undoState.undoLabel} (⌘Z)` : "Nada que deshacer"}>
         <Undo2 size={17} strokeWidth={1.75} />
-        <span className="max-w-full truncate px-1 text-[10px] leading-none text-gray-400">{undoState.undoLabel ?? "Undo"}</span>
+        <span className="max-w-full truncate px-1 text-[12px] leading-none text-gray-400">{undoState.undoLabel ?? "Undo"}</span>
       </button>
       <button className={btn} disabled={!hasTab || !undoState.redoLabel} onClick={() => void redo()}
         title={undoState.redoLabel ? `Rehacer: ${undoState.redoLabel} (⌘⇧Z)` : "Nada que rehacer"}>
         <Redo2 size={17} strokeWidth={1.75} />
-        <span className="max-w-full truncate px-1 text-[10px] leading-none text-gray-400">{undoState.redoLabel ?? "Redo"}</span>
+        <span className="max-w-full truncate px-1 text-[12px] leading-none text-gray-400">{undoState.redoLabel ?? "Redo"}</span>
       </button>
     </>
   );

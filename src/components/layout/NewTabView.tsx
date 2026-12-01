@@ -26,7 +26,7 @@ export function NewTabView() {
         <GitBranch size={15} className="shrink-0 text-gray-500 group-hover:text-amber" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium text-gray-100">{base(p)}</span>
-          <span className="block truncate font-mono text-[11px] text-gray-500">{p}</span>
+          <span className="block truncate font-mono text-[13px] text-gray-500">{p}</span>
         </span>
       </button>
       <button className="mr-2 rounded p-1 text-gray-500 hover:text-amber" onClick={() => toggleFavorite(p)}
@@ -45,7 +45,7 @@ export function NewTabView() {
         </div>
         <button className={act} onClick={() => void pickAndOpen()}>
           <FolderOpen size={18} className="text-amber" /> <span className="flex-1">Open</span>
-          <kbd className="font-mono text-[10px] text-gray-500">⌘⇧O</kbd>
+          <kbd className="font-mono text-[12px] text-gray-500">⌘⇧O</kbd>
         </button>
         <button className={act} onClick={() => setModal({ kind: "clone" })}><GitFork size={18} className="text-amber" /> Clone</button>
         <button className={act} onClick={() => setModal({ kind: "init" })}><PackagePlus size={18} className="text-amber" /> Init</button>
@@ -65,12 +65,12 @@ export function NewTabView() {
           <div className="min-h-0 flex-1 space-y-5 overflow-y-auto pr-1">
             {favs.length > 0 && (
               <section>
-                <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-gray-500">Favoritos</div>
+                <div className="mb-1.5 text-[12px] font-semibold uppercase tracking-wider text-gray-500">Favoritos</div>
                 <div className="space-y-0.5">{favs.map(row)}</div>
               </section>
             )}
             <section>
-              <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-gray-500">Recientes</div>
+              <div className="mb-1.5 text-[12px] font-semibold uppercase tracking-wider text-gray-500">Recientes</div>
               {rec.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-line px-4 py-6 text-center text-xs text-gray-500">
                   {q ? "Sin coincidencias." : "Aún no has abierto ningún repositorio. También puedes arrastrar una carpeta a la ventana."}

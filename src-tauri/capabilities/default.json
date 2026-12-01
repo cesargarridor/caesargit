@@ -67,6 +67,7 @@
     "allow-get-reflog",
     "allow-get-repo-config",
     "allow-get-status",
+    "allow-status-fingerprint",
     "allow-hook-templates",
     "allow-ignore-path",
     "allow-ignore-pattern",

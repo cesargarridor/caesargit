@@ -88,7 +88,7 @@ export default function HooksModal({ onClose }: ToolProps) {
                 className={`flex cursor-pointer items-center gap-2 border-l-2 px-3 py-1.5 transition hover:bg-line/50 ${sel === h.name ? "border-amber bg-amber/10" : "border-transparent"}`}>
                 <span className={`h-2 w-2 shrink-0 rounded-full ${h.active ? "bg-git-added" : h.exists ? "bg-git-modified" : "bg-line"}`} />
                 <span className="min-w-0 flex-1 truncate">{h.name}</span>
-                {h.isSample && !h.exists && <span className="text-[9px] text-gray-500">sample</span>}
+                {h.isSample && !h.exists && <span className="text-[11px] text-gray-500">sample</span>}
                 {h.exists && (
                   <input type="checkbox" className="accent-amber" checked={h.active} title={h.active ? "Desactivar" : "Activar"}
                     onClick={(e) => e.stopPropagation()} onChange={() => void toggle(h)} />
@@ -102,7 +102,7 @@ export default function HooksModal({ onClose }: ToolProps) {
               <>
                 <div className="flex items-center gap-2">
                   <span className="font-semibold text-gray-100">{sel}</span>
-                  {info && <span className="text-[11px] text-gray-500">{info.active ? "activo" : info.disabled ? "desactivado" : info.isSample ? "ejemplo" : "sin crear"}</span>}
+                  {info && <span className="text-[13px] text-gray-500">{info.active ? "activo" : info.disabled ? "desactivado" : info.isSample ? "ejemplo" : "sin crear"}</span>}
                   <div className="ml-auto flex items-center gap-2">
                     {tpls.data && tpls.data.length > 0 && (
                       <div className="w-44"><Select value={tpl} onChange={applyTpl} options={[{ value: "", label: "Plantilla…" }, ...tpls.data.map((t) => ({ value: t.name, label: t.title }))]} /></div>
@@ -113,7 +113,7 @@ export default function HooksModal({ onClose }: ToolProps) {
                 </div>
                 {err && <ErrorBox>{err}</ErrorBox>}
                 <div className="min-h-0 flex-1">{loadingHook ? <Spinner /> : <Editor key={`${sel}:${ver}`} value={content} onChange={setContent} />}</div>
-                {tpl === "" && forName[0] && <div className="text-[11px] text-gray-500">{forName[0].description}</div>}
+                {tpl === "" && forName[0] && <div className="text-[13px] text-gray-500">{forName[0].description}</div>}
               </>
             )}
           </div>
