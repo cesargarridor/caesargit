@@ -145,9 +145,10 @@ const LOG_FORMAT: &str = "--format=%H%x00%P%x00%an%x00%ae%x00%at%x00%cn%x00%ce%x
 fn parse_refs(d: &str) -> Vec<RefLabel> {
     let mut out = Vec::new();
     for part in d.split(", ").map(str::trim).filter(|s| !s.is_empty()) {
+        // `HEAD -> rama`: la rama actual (marcada como `head`). No se añade una etiqueta «HEAD» aparte: parecía otra rama.
+        // `HEAD` suelto = HEAD desacoplado (sin rama): ahí sí se muestra.
         let (name, kind) = if let Some(h) = part.strip_prefix("HEAD -> ") {
-            out.push(RefLabel { name: "HEAD".into(), kind: "head".into() });
-            (h.to_string(), "local")
+            (h.to_string(), "head")
         } else if part == "HEAD" {
             ("HEAD".to_string(), "head")
         } else if let Some(t) = part.strip_prefix("tag: ") {
@@ -436,7 +437,10 @@ mod tests {
         assert_eq!(v[0].short_sha, "aaaaaaa");
         assert_eq!(v[0].body, "body");
         let k: Vec<_> = v[0].refs.iter().map(|r| r.kind.as_str()).collect();
-        assert_eq!(k, vec!["head", "local", "tag", "remote"]);
+        assert_eq!(k, vec!["head", "tag", "remote"]);
+        // la rama actual sale como `head` con su nombre, sin una etiqueta «HEAD» aparte
+        assert_eq!(v[0].refs[0].name, "main");
+        assert!(!v[0].refs.iter().any(|r| r.name == "HEAD"));
         assert!(v[1].parents.is_empty());
     }
 

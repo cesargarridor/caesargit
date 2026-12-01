@@ -115,8 +115,8 @@ fn parse_refs(d: &str) -> Vec<RefLabel> {
         if let Some(t) = item.strip_prefix("tag: ") {
             v.push(mk(t.strip_prefix("refs/tags/").unwrap_or(t), "tag"));
         } else if let Some(b) = item.strip_prefix("HEAD -> ") {
-            v.push(mk("HEAD", "head"));
-            v.push(mk(b.strip_prefix("refs/heads/").unwrap_or(b), "local"));
+            // La rama actual va como `head` con su nombre; sin etiqueta «HEAD» aparte (parecía otra rama).
+            v.push(mk(b.strip_prefix("refs/heads/").unwrap_or(b), "head"));
         } else if item == "HEAD" {
             v.push(mk("HEAD", "head"));
         } else if let Some(r) = item.strip_prefix("refs/remotes/") {
@@ -578,7 +578,7 @@ u UU N... 100644 100644 100644 100644 a b c conflict.txt\0\
         assert_eq!(v[0].author_date, 1700000000);
         assert_eq!(v[0].body, "body line");
         let kinds: Vec<_> = v[0].refs.iter().map(|r| (r.name.as_str(), r.kind.as_str())).collect();
-        assert_eq!(kinds, vec![("HEAD", "head"), ("main", "local"), ("v1", "tag"), ("origin/main", "remote")]);
+        assert_eq!(kinds, vec![("main", "head"), ("v1", "tag"), ("origin/main", "remote")]);
         assert!(v[1].parents.is_empty() && v[1].refs.is_empty());
     }
 

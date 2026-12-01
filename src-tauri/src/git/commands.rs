@@ -189,6 +189,8 @@ pub async fn open_repo(path: String) -> Result<RepoInfo> {
 #[tauri::command]
 pub async fn get_status(repo_path: String) -> Result<RepoStatus> {
     let r = root(&repo_path).await?;
+    // Si Git LFS dejó sus hooks en la carpeta de hooks del repo (p. ej. tras un checkout hecho en otra terminal), se ocultan.
+    executor::hide_lfs_hooks(&r, false).await;
     status_of(&r).await
 }
 

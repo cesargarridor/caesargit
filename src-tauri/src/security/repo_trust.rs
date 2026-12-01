@@ -197,10 +197,31 @@ async fn risky_hooks(root: &Path) -> Vec<String> {
         }
         let p = e.path();
         if p.is_file() && is_exec(&p) {
+            // Los hooks que genera Git LFS (texto exacto de git-lfs) no cuentan: los escribe él solo al usar el repo y
+            // si contaran, un repo con LFS pediría confianza otra vez a mitad de sesión.
+            if std::fs::read_to_string(&p).is_ok_and(|t| is_lfs_hook(&name, &t)) {
+                continue;
+            }
             names.push(format!("hook: {}", short(&name)));
         }
     }
     names
+}
+
+/// Texto EXACTO que git-lfs 3.x escribe como hook (`post-checkout`, `post-commit`, `post-merge`, `pre-push`).
+/// Se compara completo (no por prefijo): un hook con una sola línea más, o distinta, ya no coincide.
+pub fn lfs_hook_text(name: &str) -> Option<String> {
+    if !matches!(name, "post-checkout" | "post-commit" | "post-merge" | "pre-push") {
+        return None;
+    }
+    Some(format!(
+        "#!/bin/sh\ncommand -v git-lfs >/dev/null 2>&1 || {{ echo >&2 \"\\nThis repository is configured for Git LFS but 'git-lfs' was not found on your path. If you no longer wish to use Git LFS, remove this hook by deleting the '{name}' file in the hooks directory (set by 'core.hookspath'; usually '.git/hooks').\\n\"; exit 2; }}\ngit lfs {name} \"$@\"\n"
+    ))
+}
+
+/// ¿`content` es exactamente el hook que genera git-lfs para `name`? (ignora saltos de línea CRLF y blancos finales)
+pub fn is_lfs_hook(name: &str, content: &str) -> bool {
+    lfs_hook_text(name).is_some_and(|t| content.replace("\r\n", "\n").trim_end() == t.trim_end())
 }
 
 async fn collect_risks(root: &Path) -> Result<Vec<String>> {
@@ -397,6 +418,32 @@ mod tests {
         let e = ensure_trusted(&root).await.unwrap_err();
         assert_eq!(e.code, "untrusted_repo");
         assert!(e.message.contains("hook: pre-commit"), "{}", e.message);
+    }
+
+    #[tokio::test]
+    async fn los_hooks_que_genera_git_lfs_no_piden_confianza() {
+        let (_td, root) = init();
+        let hooks = root.join(".git").join("hooks");
+        std::fs::create_dir_all(&hooks).unwrap();
+        let mk = |n: &str, text: &str| {
+            let h = hooks.join(n);
+            std::fs::write(&h, text).unwrap();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&h, std::fs::Permissions::from_mode(0o755)).unwrap();
+            }
+        };
+        for n in ["post-checkout", "post-commit", "post-merge", "pre-push"] {
+            mk(n, &lfs_hook_text(n).unwrap());
+        }
+        forget_cache_for_tests(&root);
+        ensure_trusted(&root).await.unwrap();
+        // el mismo hook con una línea de más SÍ pide confianza
+        mk("pre-push", &format!("{}touch /tmp/caesargit-pwn\n", lfs_hook_text("pre-push").unwrap()));
+        forget_cache_for_tests(&root);
+        let e = ensure_trusted(&root).await.unwrap_err();
+        assert!(e.message.contains("hook: pre-push") && !e.message.contains("post-commit"), "{}", e.message);
     }
 
     #[tokio::test]
