@@ -23,6 +23,11 @@ pub async fn open_repo_root_untrusted(path: &str) -> Result<PathBuf> {
     if !canon.is_dir() {
         return Err(AppError::invalid_path("la ruta no es un directorio"));
     }
+    // Rendimiento: cada comando de la interfaz pasa por aquí y `git` tarda ~150-200 ms en arrancar en Windows. Si `canon`
+    // ya se resolvió como raíz de un repo (y su `.git` sigue ahí) se reutiliza sin lanzar otro proceso.
+    if ROOTS.lock().unwrap_or_else(|e| e.into_inner()).contains(&canon) && canon.join(".git").exists() {
+        return Ok(canon);
+    }
     let out = executor::read(&canon, &["rev-parse", "--show-toplevel"])
         .await
         .map_err(|_| AppError::not_a_repo("la carpeta no es un repositorio git"))?;
@@ -30,8 +35,16 @@ pub async fn open_repo_root_untrusted(path: &str) -> Result<PathBuf> {
     if top.is_empty() {
         return Err(AppError::not_a_repo("la carpeta no es un repositorio git"));
     }
-    std::fs::canonicalize(top).map_err(|e| AppError::io(e.to_string()))
+    let top = std::fs::canonicalize(top).map_err(|e| AppError::io(e.to_string()))?;
+    if top == canon {
+        ROOTS.lock().unwrap_or_else(|e| e.into_inner()).insert(top.clone());
+    }
+    Ok(top)
 }
+
+/// Carpetas ya comprobadas como raíz de un repo (ver `open_repo_root_untrusted`).
+static ROOTS: once_cell::sync::Lazy<std::sync::Mutex<std::collections::HashSet<PathBuf>>> =
+    once_cell::sync::Lazy::new(|| std::sync::Mutex::new(std::collections::HashSet::new()));
 
 /// Une `rel` a `root` garantizando que el resultado queda dentro de `root`
 /// (también tras resolver symlinks). `root` debe estar canonizado.

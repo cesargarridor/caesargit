@@ -121,8 +121,8 @@ async fn real_objects_dir(root: &Path) -> Result<PathBuf> {
 /// después. Compromiso: los snapshots no sobreviven a cerrar la app (ya era así: la pila es en
 /// memoria) y los archivos grandes sin seguimiento ocupan espacio temporal mientras estén en la pila.
 async fn worktree_tree(root: &Path) -> Result<(String, ObjDir)> {
-    let gd = executor::git_dir(root).await?;
-    let real_objects = real_objects_dir(root).await?;
+    let (gd, real_objects) = tokio::join!(executor::git_dir(root), real_objects_dir(root));
+    let (gd, real_objects) = (gd?, real_objects?);
     let td = tempfile::tempdir()?;
     let idx = td.path().join("index");
     let real = gd.join("index");
@@ -141,12 +141,18 @@ async fn worktree_tree(root: &Path) -> Result<(String, ObjDir)> {
 }
 
 async fn snapshot(root: &Path) -> Result<Snapshot> {
-    let head_ref = executor::read(root, &["symbolic-ref", "-q", "HEAD"]).await.ok().and_then(trimmed);
-    let head_sha = executor::read(root, &["rev-parse", "-q", "--verify", "HEAD"]).await.ok().and_then(trimmed);
-    let refs = list_refs(root).await?;
-    let stashes = list_stashes_raw(root).await;
-    let itree = executor::read(root, &["write-tree"]).await.ok().and_then(trimmed);
-    let (wtree, objdir) = worktree_tree(root).await?;
+    // Todas son lecturas independientes: en paralelo el snapshot cuesta lo que el proceso más lento, no la suma.
+    let (head_ref, head_sha, refs, stashes, itree, wt) = Box::pin(async { tokio::join!(
+        executor::read(root, &["symbolic-ref", "-q", "HEAD"]),
+        executor::read(root, &["rev-parse", "-q", "--verify", "HEAD"]),
+        list_refs(root),
+        list_stashes_raw(root),
+        executor::read(root, &["write-tree"]),
+        worktree_tree(root),
+    ) }).await;
+    let (head_ref, head_sha, itree) = (head_ref.ok().and_then(trimmed), head_sha.ok().and_then(trimmed), itree.ok().and_then(trimmed));
+    let refs = refs?;
+    let (wtree, objdir) = wt?;
     Ok(Snapshot { head_ref, head_sha, refs, stashes, itree, wtree, objdir: Some(objdir) })
 }
 

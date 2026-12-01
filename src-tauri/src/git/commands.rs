@@ -44,13 +44,19 @@ pub(crate) async fn has_head(root: &Path) -> bool {
 }
 
 pub(crate) async fn status_of(root: &Path) -> Result<RepoStatus> {
-    let out = executor::read(root, &["status", "--porcelain=v2", "-z", "--branch", "--untracked-files=all"]).await?;
-    let mut st = parsers::parse_status(&out);
-    let gd = executor::git_dir(root).await?;
+    // Un solo `rev-parse` da el git-dir y el directorio común (antes eran dos procesos), en paralelo con `status`.
+    let (out, dirs) = tokio::join!(
+        executor::read(root, &["status", "--porcelain=v2", "-z", "--branch", "--untracked-files=all"]),
+        executor::read(root, &["rev-parse", "--path-format=absolute", "--absolute-git-dir", "--git-common-dir"]),
+    );
+    let mut st = parsers::parse_status(&out?);
+    let dirs = dirs?;
+    let mut it = dirs.lines();
+    let gd = PathBuf::from(it.next().unwrap_or("").trim_end_matches('\r'));
     st.operation = parsers::detect_operation(&gd);
     // Worktree enlazado: su git-dir (`.git/worktrees/<n>`) difiere del directorio común.
-    if let Ok(common) = executor::read(root, &["rev-parse", "--path-format=absolute", "--git-common-dir"]).await {
-        let common = PathBuf::from(common.trim_end_matches(['\n', '\r']));
+    if let Some(common) = it.next() {
+        let common = PathBuf::from(common.trim_end_matches('\r'));
         if std::fs::canonicalize(&common).ok() != std::fs::canonicalize(&gd).ok() {
             st.worktree_name = gd.file_name().map(|n| n.to_string_lossy().into_owned());
         }
@@ -263,9 +269,6 @@ pub async fn get_graph(
             _ => return Err(AppError::invalid_arg("pickaxeMode debe ser S o G")),
         };
         f.pickaxe = Some((mode, validate_search_text(&t)?.to_string()));
-    }
-    if !has_head(&r).await {
-        return Ok(GraphPage { rows: vec![], next_cursor: None, total: Some(0) });
     }
     graph_engine::get_graph(&r, cursor, limit, has_wip, &f).await
 }
