@@ -7,3 +7,4 @@ pub mod parsers;
 pub mod patcher;
 pub mod ext_a;
 pub mod ext_b;
+pub mod hook_events;

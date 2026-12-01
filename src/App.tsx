@@ -20,6 +20,7 @@ import CommitDetail from "./components/inspector/CommitDetail";
 import BlameModal from "./components/inspector/BlameModal";
 import UpdatePrompt from "./components/layout/UpdatePrompt";
 import UpdateOverlay from "./components/layout/UpdateOverlay";
+import HookBanner from "./components/layout/HookBanner";
 import { EmptyState } from "./components/layout/Visuals";
 import ThreeWayResolver from "./components/merge/ThreeWayResolver";
 import InteractiveRebaseModal from "./components/merge/InteractiveRebaseModal";
@@ -93,6 +94,40 @@ function DialogBody({ dialog }: { dialog: DialogState }) {
             className={`rounded-md px-3 py-1.5 text-xs font-semibold text-onacc disabled:opacity-40 ${dialog.danger ? "bg-git-deleted" : "bg-amber hover:bg-amber-hover"}`}>
             {dialog.confirmLabel}
           </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** «¿Confías en este repositorio?»: se pregunta SIEMPRE al abrir un repo que no se haya aceptado antes. Escape = No. */
+function TrustDialog() {
+  const ask = useRepoStore((s) => s.trustAsk);
+  const answer = useRepoStore((s) => s.answerTrust);
+  useEffect(() => {
+    if (!ask) return;
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") answer("no"); };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [ask, answer]);
+  if (!ask) return null;
+  const btn = "rounded-md px-3 py-1.5 text-xs font-semibold";
+  return (
+    <div className="fixed inset-0 z-[65] flex items-center justify-center bg-scrim/60 animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="trust-title">
+      <div className="w-[480px] max-w-[94vw] rounded-lg border border-line bg-elev p-5 shadow-2xl animate-pop-in">
+        <h2 id="trust-title" className="mb-1 flex items-center gap-2 text-sm font-semibold text-gray-100">
+          <AlertTriangle size={15} className="text-amber" /> ¿Confías en este repositorio?
+        </h2>
+        <p className="mb-3 text-xs leading-relaxed text-gray-400">
+          Abrir un repositorio puede ejecutar código de sus autores (hooks, filtros…). Continúa solo si es tuyo o de alguien de confianza.
+        </p>
+        <div className="mb-4 max-h-40 overflow-auto whitespace-pre-line break-words rounded-md border border-line bg-app px-3 py-2 text-[12px] leading-relaxed text-gray-300">
+          {ask.message}
+        </div>
+        <div className="flex flex-wrap justify-end gap-2">
+          <button autoFocus className={`${btn} text-gray-300 hover:bg-line`} onClick={() => answer("no")}>No</button>
+          <button className={`${btn} border border-line text-gray-100 hover:bg-line`} onClick={() => answer("once")}>Sí, solo esta vez</button>
+          <button className={`${btn} bg-amber text-onacc hover:bg-amber-hover`} onClick={() => answer("always")}>Sí, no volver a preguntar</button>
         </div>
       </div>
     </div>
@@ -267,6 +302,7 @@ export default function App() {
       <RepoTabBar />
       {showMain && <ActionToolbar />}
       {showMain && <LoadBar />}
+      {showMain && <HookBanner />}
       {showMain && <OperationBanner />}
       {showMain && <BisectBanner />}
       <div className="min-h-0 flex-1">
@@ -300,6 +336,7 @@ export default function App() {
       <CommandPalette />
       <UpdatePrompt />
       <DialogHost />
+      <TrustDialog />
       <Toasts />
       <UpdateOverlay />
     </div>

@@ -3,11 +3,13 @@
 //! Git ejecuta programas definidos en la configuración local del repo (`.git/config`) y en `.git/hooks`.
 //! Una carpeta ajena (zip, USB, carpeta compartida) puede traerlos ya puestos: `core.sshCommand`, filtros
 //! `clean/smudge`, credential helpers, hooks de commit/checkout... Antes de lanzar CUALQUIER comando git en un
-//! repo se calcula la lista de esas «cosas que git ejecutaría». Si no está vacía y el usuario no ha aceptado
-//! exactamente esa lista, se devuelve el error `untrusted_repo` y no se ejecuta nada más en ese repo.
+//! repo se calcula la lista de esas «cosas que git ejecutaría». Al abrir un repo SE PREGUNTA SIEMPRE si el usuario
+//! no lo ha aceptado antes (con o sin comandos propios): el error `untrusted_repo` impide ejecutar nada más en él.
 //!
-//! La decisión se guarda (ruta + huella de la lista) en `trusted-repos.json`, en la carpeta de configuración del
-//! usuario. Si la lista cambia (otra clave peligrosa, otro hook), se vuelve a preguntar.
+//! El usuario elige entre tres respuestas: **Sí, no volver a preguntar** (se guarda en disco, `trusted-repos.json`, en
+//! la carpeta de configuración del usuario), **Sí, solo esta vez** (solo en memoria: se olvida al cerrar CaesarGit) y
+//! **No** (no se abre). Lo aceptado va ligado a una huella de la lista de comandos del repo: si la lista cambia (otra
+//! clave peligrosa, otro hook), se vuelve a preguntar.
 //!
 //! Leer la config con `git config --list` no ejecuta nada, y `rev-parse` tampoco: es seguro hacerlo antes de confiar.
 use crate::error::{AppError, Result};
@@ -26,8 +28,10 @@ const RECHECK: Duration = Duration::from_secs(30);
 #[derive(Default)]
 struct State {
     loaded: bool,
-    /// ruta canónica del repo -> huella aceptada
+    /// ruta canónica del repo -> huella aceptada PARA SIEMPRE (guardada en disco)
     trusted: HashMap<String, String>,
+    /// ruta canónica -> huella aceptada solo en esta sesión (en memoria)
+    session: HashMap<String, String>,
     /// ruta canónica -> (huella comprobada, cuándo)
     verified: HashMap<PathBuf, (String, Instant)>,
 }
@@ -36,6 +40,24 @@ static STATE: Lazy<Mutex<State>> = Lazy::new(|| Mutex::new(State::default()));
 
 #[cfg(test)]
 static TEST_TRUSTED: Lazy<Mutex<Vec<PathBuf>>> = Lazy::new(|| Mutex::new(Vec::new()));
+
+#[cfg(test)]
+static TEST_STRICT: Lazy<Mutex<Vec<PathBuf>>> = Lazy::new(|| Mutex::new(Vec::new()));
+
+/// Solo para tests: este repo pregunta SIEMPRE, aunque no defina comandos (como en producción). Los demás repos temporales
+/// de los tests solo preguntan si traen comandos propios, para que cada test no tenga que aceptar su repo.
+#[cfg(test)]
+pub fn test_strict(path: &Path) {
+    let p = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    TEST_STRICT.lock().unwrap_or_else(|e| e.into_inner()).push(p);
+}
+
+fn ask_always(_root: &Path) -> bool {
+    #[cfg(test)]
+    return TEST_STRICT.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|p| p == _root);
+    #[cfg(not(test))]
+    true
+}
 
 /// Solo para tests de otros módulos: marca un repo como de confianza sin pasar por la lista.
 #[cfg(test)]
@@ -246,6 +268,9 @@ async fn collect_risks(root: &Path) -> Result<Vec<String>> {
 }
 
 fn message(risks: &[String]) -> String {
+    if risks.is_empty() {
+        return "Este repositorio no define comandos propios (hooks, filtros ni ajustes que ejecuten programas).".to_string();
+    }
     let mut m = String::from("Este repositorio define comandos que git ejecutaría al usarlo:");
     for r in risks.iter().take(8) {
         m.push_str("\n• ");
@@ -259,7 +284,8 @@ fn message(risks: &[String]) -> String {
 
 // ───────────────────────── API ─────────────────────────
 
-/// Falla con `untrusted_repo` si el repo define comandos que el usuario no ha aceptado. `root` canonizado.
+/// Falla con `untrusted_repo` si el usuario no ha aceptado este repo (para siempre o en esta sesión) con la lista actual de
+/// comandos. `root` canonizado.
 pub async fn ensure_trusted(root: &Path) -> Result<()> {
     #[cfg(test)]
     if TEST_TRUSTED.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|p| p == root) {
@@ -275,8 +301,10 @@ pub async fn ensure_trusted(root: &Path) -> Result<()> {
     }
     let risks = collect_risks(root).await?;
     let fp = if risks.is_empty() { String::new() } else { fingerprint(&risks) };
+    let key = key_of(root);
     let mut g = lock();
-    if fp.is_empty() || g.trusted.get(&key_of(root)) == Some(&fp) {
+    let known = g.trusted.get(&key) == Some(&fp) || g.session.get(&key) == Some(&fp);
+    if known || (fp.is_empty() && !ask_always(root)) {
         g.verified.insert(root.to_path_buf(), (fp, Instant::now()));
         return Ok(());
     }
@@ -284,23 +312,40 @@ pub async fn ensure_trusted(root: &Path) -> Result<()> {
     Err(AppError::new("untrusted_repo", message(&risks)))
 }
 
-/// Acepta la lista actual del repo (la decisión del usuario o un cambio hecho por la propia app).
-pub async fn trust_root(root: &Path) -> Result<()> {
+/// Acepta la lista actual del repo. `remember = true`: para siempre (se guarda en disco); `false`: solo hasta cerrar la app.
+pub async fn trust_root(root: &Path, remember: bool) -> Result<()> {
     let risks = collect_risks(root).await?;
     let fp = if risks.is_empty() { String::new() } else { fingerprint(&risks) };
+    let key = key_of(root);
     let mut g = lock();
-    if !fp.is_empty() {
-        g.trusted.insert(key_of(root), fp.clone());
+    if remember {
+        g.session.remove(&key);
+        g.trusted.insert(key, fp.clone());
         persist(&g.trusted);
+    } else {
+        g.session.insert(key, fp.clone());
     }
     g.verified.insert(root.to_path_buf(), (fp, Instant::now()));
     Ok(())
 }
 
-/// Tras una acción explícita del usuario sobre un repo ya de confianza (editar un hook, instalar LFS):
-/// la lista cambia por decisión suya, no hay que volver a preguntar. Los errores no se propagan.
+/// Tras una acción explícita del usuario sobre un repo que YA aceptó (editar un hook, instalar LFS): la lista cambia por
+/// decisión suya y no hay que volver a preguntar; se actualiza la huella donde estuviera aceptado (disco o sesión). Si el
+/// repo no estaba aceptado no se hace nada. Los errores no se propagan.
 pub async fn refresh_after_user_change(root: &Path) {
-    let _ = trust_root(root).await;
+    let Ok(risks) = collect_risks(root).await else { return };
+    let fp = if risks.is_empty() { String::new() } else { fingerprint(&risks) };
+    let key = key_of(root);
+    let mut g = lock();
+    if let Some(v) = g.trusted.get_mut(&key) {
+        *v = fp.clone();
+        persist(&g.trusted);
+    } else if let Some(v) = g.session.get_mut(&key) {
+        *v = fp.clone();
+    } else {
+        return;
+    }
+    g.verified.insert(root.to_path_buf(), (fp, Instant::now()));
 }
 
 /// Olvida la comprobación reciente (para que el siguiente comando recalcule la lista).
@@ -309,11 +354,11 @@ pub fn forget_cache_for_tests(root: &Path) {
     lock().verified.remove(root);
 }
 
-/// El usuario confía en este repo: se guarda la lista actual y se podrá abrir.
+/// El usuario confía en este repo. `remember`: «Sí, no volver a preguntar» (true) o «Sí, solo esta vez» (false).
 #[tauri::command]
-pub async fn trust_repo(path: String) -> Result<()> {
+pub async fn trust_repo(path: String, remember: bool) -> Result<()> {
     let root = path_guard::open_repo_root_untrusted(&path).await?;
-    trust_root(&root).await
+    trust_root(&root, remember).await
 }
 
 #[cfg(test)]
@@ -389,8 +434,41 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn repo_normal_no_pregunta() {
+    async fn repo_sin_comandos_no_pregunta_en_modo_de_test_normal() {
+        // (en producción SIEMPRE pregunta: ver `siempre_pregunta_aunque_no_haya_comandos`)
         let (_td, root) = init();
+        ensure_trusted(&root).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn siempre_pregunta_aunque_no_haya_comandos() {
+        let (_td, root) = init();
+        test_strict(&root);
+        let e = ensure_trusted(&root).await.unwrap_err();
+        assert_eq!(e.code, "untrusted_repo");
+        assert!(e.message.contains("no define comandos propios"), "{}", e.message);
+        // «Sí, solo esta vez»: vale en esta sesión
+        trust_root(&root, false).await.unwrap();
+        forget_cache_for_tests(&root);
+        ensure_trusted(&root).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn solo_esta_vez_y_siempre_se_guardan_en_sitios_distintos() {
+        let (_td, root) = init();
+        let key = key_of(&root);
+        test_strict(&root);
+        trust_root(&root, false).await.unwrap();
+        {
+            let g = lock();
+            assert!(g.session.contains_key(&key) && !g.trusted.contains_key(&key), "solo esta vez no debe guardarse en disco");
+        }
+        trust_root(&root, true).await.unwrap();
+        {
+            let g = lock();
+            assert!(g.trusted.contains_key(&key) && !g.session.contains_key(&key), "siempre se guarda y sale de la sesión");
+        }
+        forget_cache_for_tests(&root);
         ensure_trusted(&root).await.unwrap();
     }
 
@@ -402,7 +480,7 @@ mod tests {
         assert_eq!(e.code, "untrusted_repo");
         assert!(e.message.contains("core.sshcommand") || e.message.contains("core.sshCommand"), "{}", e.message);
         // aceptar esa lista
-        trust_root(&root).await.unwrap();
+        trust_root(&root, true).await.unwrap();
         forget_cache_for_tests(&root);
         ensure_trusted(&root).await.unwrap();
         // una clave peligrosa nueva cambia la lista: vuelve a preguntar
@@ -472,7 +550,7 @@ mod tests {
         sh(&root, &["config", "filter.x.clean", "touch /tmp/caesargit-pwn"]);
         let p = root.to_string_lossy().into_owned();
         assert_eq!(path_guard::open_repo_root(&p).await.unwrap_err().code, "untrusted_repo");
-        trust_repo(p.clone()).await.unwrap();
+        trust_repo(p.clone(), true).await.unwrap();
         assert!(path_guard::open_repo_root(&p).await.is_ok());
     }
 }

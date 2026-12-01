@@ -62,6 +62,8 @@ export interface DialogState {
   resolve: (v: Record<string, string> | null) => void;
 }
 export interface Toast { id: number; kind: "error" | "info"; text: string }
+/** Respuesta a «¿Confías en este repositorio?»: sí y no volver a preguntar / sí solo esta vez / no. */
+export type TrustChoice = "always" | "once" | "no";
 
 interface RepoState {
   tabs: RepoTab[];
@@ -113,7 +115,11 @@ interface RepoState {
   setRepoPrefs: (patch: Partial<RepoPrefs>) => void;
 
   activeTab: () => RepoTab | null;
-  openRepo: (path: string) => Promise<void>;
+  openRepo: (path: string, asked?: boolean) => Promise<void>;
+  /** pregunta de confianza al abrir un repo (null = ninguna) */
+  trustAsk: { message: string; resolve: (v: TrustChoice) => void } | null;
+  askTrust: (message: string) => Promise<TrustChoice>;
+  answerTrust: (v: TrustChoice) => void;
   pickAndOpen: () => Promise<void>;
   closeTab: (id: string) => Promise<void>;
   setActive: (id: string) => void;
@@ -271,7 +277,19 @@ export const useRepoStore = create<RepoState>((set, get) => {
 
     activeTab: activeOf,
 
-    openRepo: async (path) => {
+    trustAsk: null,
+    askTrust: (message) => new Promise<TrustChoice>((resolve) => {
+      // si ya había una pregunta abierta, se responde «No» a la anterior
+      get().trustAsk?.resolve("no");
+      set({ trustAsk: { message, resolve } });
+    }),
+    answerTrust: (v) => {
+      const a = get().trustAsk;
+      set({ trustAsk: null });
+      a?.resolve(v);
+    },
+
+    openRepo: async (path, asked = false) => {
       try {
         const info = await invoke<RepoInfo>("open_repo", { path });
         const existing = get().tabs.find((t) => t.info.id === info.id);
@@ -292,22 +310,18 @@ export const useRepoStore = create<RepoState>((set, get) => {
         await get().refresh(info.id);
       } catch (e) {
         const err = toAppError(e);
-        // El repo trae comandos que git ejecutaría (hooks, core.sshCommand, filtros...): no se abre sin que el usuario lo acepte.
-        if (err.code === "untrusted_repo") {
-          const ok = await get().confirm({
-            title: "¿Confiar en este repositorio?",
-            message: `${err.message}\n\nSolo continúa si el repositorio es tuyo o de alguien de confianza: esos comandos se ejecutarán en tu equipo al usarlo.`,
-            confirmLabel: "Confiar y abrir",
-            danger: true,
-          });
-          if (!ok) return;
+        // Al abrir un repo que el usuario no ha aceptado SIEMPRE se pregunta (con o sin comandos propios): Sí y no volver a
+        // preguntar / Sí, solo esta vez / No. `asked` evita preguntar dos veces seguidas por el mismo intento.
+        if (err.code === "untrusted_repo" && !asked) {
+          const choice = await get().askTrust(err.message);
+          if (choice === "no") return;
           try {
-            await invoke("trust_repo", { path });
+            await invoke("trust_repo", { path, remember: choice === "always" });
           } catch (e2) {
             pushToast(toAppError(e2).message);
             return;
           }
-          await get().openRepo(path);
+          await get().openRepo(path, true);
           return;
         }
         pushToast(err.message);

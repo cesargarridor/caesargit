@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useRepoStore } from "../store/useRepoStore";
+import { useHookRuns, type HookEventPayload } from "../store/useHookRuns";
 import { clampZoom, usePrefs } from "../store/usePrefs";
 import type { GitProgress } from "../types/git";
 import { POPOVER_EVENT, gitActions } from "../components/layout/ActionToolbar";
@@ -70,6 +71,9 @@ export function useGitEvents(): void {
       st.setProgress(ev.payload);
       if (ev.payload.percent >= 100) progressTimer = setTimeout(() => useRepoStore.getState().setProgress(null), 1500);
     }));
+
+    // hooks de git en marcha (pre-commit...) -> barra bajo la toolbar
+    keep(listen<HookEventPayload>("hook-run", (ev) => useHookRuns.getState().apply(ev.payload)));
 
     // arrastrar una carpeta sobre la ventana abre el repo
     keep(getCurrentWebview().onDragDropEvent((ev) => {

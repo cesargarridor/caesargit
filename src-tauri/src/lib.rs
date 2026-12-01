@@ -8,6 +8,14 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .setup(|app| {
+            use tauri::Emitter;
+            let handle = app.handle().clone();
+            git::hook_events::set_sink(move |e| {
+                let _ = handle.emit("hook-run", e);
+            });
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             // @@R1 (paquete R1: añade aquí git::ext_a::*)
             git::ext_a::undo_state,
