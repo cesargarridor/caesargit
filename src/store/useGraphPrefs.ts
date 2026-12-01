@@ -1,9 +1,10 @@
 import type { GraphColumn, GraphColumnId } from "../types/git";
 import { DEFAULT_COLUMNS } from "./usePrefs";
 
+import { tx } from "../lib/i18n";
 /** Metadatos de columnas del grafo. La persistencia por repo vive en el store (repoPrefs.columns). */
 export const COLUMN_LABEL: Record<GraphColumnId, string> = {
-  ref: "BRANCH / TAG", graph: "GRAPH", message: "COMMIT MESSAGE", author: "AUTHOR", date: "DATE", sha: "SHA",
+  ref: tx("BRANCH / TAG"), graph: tx("GRAPH"), message: tx("COMMIT MESSAGE"), author: tx("AUTHOR"), date: tx("DATE"), sha: "SHA",
 };
 export const COLUMN_MIN: Record<GraphColumnId, number> = { ref: 80, graph: 40, message: 160, author: 70, date: 56, sha: 56 };
 

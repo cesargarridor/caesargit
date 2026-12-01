@@ -4,6 +4,7 @@ import { Modal, inputCls } from "./ui";
 import { SHORTCUT_GROUPS, fmtKeys } from "./shortcuts";
 import type { ToolProps } from "./types";
 
+import { tx } from "../../lib/i18n";
 export function KeyCaps({ keys }: { keys: string }) {
   return (
     <span className="flex shrink-0 gap-1">
@@ -21,8 +22,8 @@ export default function ShortcutsModal({ onClose }: ToolProps) {
     return SHORTCUT_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !t || `${i.label} ${fmtKeys(i.keys)}`.toLowerCase().includes(t)) })).filter((g) => g.items.length);
   }, [q]);
   return (
-    <Modal title="Atajos de teclado" icon={<Keyboard size={15} />} onClose={onClose} width={720}>
-      <input autoFocus className={inputCls} placeholder="Buscar atajo…" value={q} onChange={(e) => setQ(e.target.value)} />
+    <Modal title={tx("Atajos de teclado")} icon={<Keyboard size={15} />} onClose={onClose} width={720}>
+      <input autoFocus className={inputCls} placeholder={tx("Buscar atajo…")} value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="grid grid-cols-2 gap-x-8 gap-y-5">
         {groups.map((g) => (
           <section key={g.title} className="animate-fade-in">

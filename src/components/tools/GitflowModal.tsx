@@ -4,8 +4,9 @@ import { useRepoStore } from "../../store/useRepoStore";
 import { Btn, ErrorBox, Field, Modal, SectionTitle, Spinner, inputCls, rd, useLoad, useRepoPath } from "./ui";
 import type { FlowConfig, FlowKind, FlowStatus, ToolProps } from "./types";
 
+import { tx } from "../../lib/i18n";
 const KINDS: { kind: Exclude<FlowKind, "support">; label: string }[] = [
-  { kind: "feature", label: "Feature" }, { kind: "release", label: "Release" }, { kind: "hotfix", label: "Hotfix" },
+  { kind: "feature", label: tx("Feature") }, { kind: "release", label: tx("Release") }, { kind: "hotfix", label: tx("Hotfix") },
 ];
 
 export default function GitflowModal({ onClose }: ToolProps) {
@@ -30,17 +31,17 @@ export default function GitflowModal({ onClose }: ToolProps) {
   const finish = async (kind: FlowKind, name: string) => {
     const tagging = kind === "release" || kind === "hotfix";
     const r = await useRepoStore.getState().ask({
-      title: `Finalizar ${kind} «${name}»`, confirmLabel: "Finalizar",
-      message: kind === "feature" ? `Se fusiona en ${cfg?.develop ?? "develop"}.` : `Se fusiona en ${cfg?.master ?? "main"} y ${cfg?.develop ?? "develop"}.`,
+      title: tx("Finalizar {0} «{1}»", kind, name), confirmLabel: tx("Finalizar"),
+      message: kind === "feature" ? tx("Se fusiona en {0}.", cfg?.develop ?? "develop") : tx("Se fusiona en {0} y {1}.", cfg?.master ?? "main", cfg?.develop ?? "develop"),
       fields: [
-        { key: "keepBranch", label: "Conservar la rama", type: "checkbox", optional: true },
-        { key: "squash", label: "Squash", type: "checkbox", optional: true },
-        ...(kind === "feature" ? [{ key: "noFf", label: "Sin fast-forward (--no-ff)", type: "checkbox" as const, optional: true, initial: "true" }] : []),
+        { key: "keepBranch", label: tx("Conservar la rama"), type: "checkbox", optional: true },
+        { key: "squash", label: tx("Squash"), type: "checkbox", optional: true },
+        ...(kind === "feature" ? [{ key: "noFf", label: tx("Sin fast-forward (--no-ff)"), type: "checkbox" as const, optional: true, initial: "true" }] : []),
         ...(tagging ? [
-          { key: "tag", label: "Crear tag", type: "checkbox" as const, optional: true, initial: "true" },
-          { key: "tagMessage", label: "Mensaje del tag", optional: true },
+          { key: "tag", label: tx("Crear tag"), type: "checkbox" as const, optional: true, initial: "true" },
+          { key: "tagMessage", label: tx("Mensaje del tag"), optional: true },
         ] : []),
-        { key: "push", label: "Push a origin", type: "checkbox", optional: true },
+        { key: "push", label: tx("Push a origin"), type: "checkbox", optional: true },
       ],
     });
     if (!r) return;
@@ -57,31 +58,31 @@ export default function GitflowModal({ onClose }: ToolProps) {
   const upd = (k: keyof FlowConfig, v: string) => cfg && setCfg({ ...cfg, [k]: v });
 
   const cfgFields: { k: keyof FlowConfig; label: string }[] = [
-    { k: "master", label: "Rama de producción" }, { k: "develop", label: "Rama de desarrollo" },
-    { k: "feature", label: "Prefijo feature" }, { k: "release", label: "Prefijo release" },
-    { k: "hotfix", label: "Prefijo hotfix" }, { k: "support", label: "Prefijo support" },
-    { k: "versionTag", label: "Prefijo de tag de versión" },
+    { k: "master", label: tx("Rama de producción") }, { k: "develop", label: tx("Rama de desarrollo") },
+    { k: "feature", label: tx("Prefijo feature") }, { k: "release", label: tx("Prefijo release") },
+    { k: "hotfix", label: tx("Prefijo hotfix") }, { k: "support", label: tx("Prefijo support") },
+    { k: "versionTag", label: tx("Prefijo de tag de versión") },
   ];
 
   return (
-    <Modal title="Gitflow" icon={<GitMerge size={15} />} onClose={onClose} width={640}>
+    <Modal title={tx("Gitflow")} icon={<GitMerge size={15} />} onClose={onClose} width={640}>
       {loading && !data && <Spinner />}
       {error && <ErrorBox>{error}</ErrorBox>}
       {data && cfg && !data.initialized && (
         <div className="space-y-3 animate-fade-in">
-          <p className="text-gray-400">Gitflow no está inicializado en este repositorio. Define las ramas y prefijos.</p>
+          <p className="text-gray-400">{tx("Gitflow no está inicializado en este repositorio. Define las ramas y prefijos.")}</p>
           <div className="grid grid-cols-2 gap-3">
             {cfgFields.map((f) => <Field key={f.k} label={f.label}><input className={inputCls} value={String(cfg[f.k])} onChange={(e) => upd(f.k, e.target.value)} /></Field>)}
           </div>
-          <Btn variant="primary" onClick={init} busy={busy === "init"}><Play size={12} /> Inicializar Gitflow</Btn>
+          <Btn variant="primary" onClick={init} busy={busy === "init"}><Play size={12} /> {tx("Inicializar Gitflow")}</Btn>
         </div>
       )}
       {data?.initialized && (
         <div className="space-y-4 animate-fade-in">
           <div className="flex gap-3 text-[13px] text-gray-400">
-            <span>producción <span className="font-mono text-amber">{data.config.master}</span></span>
-            <span>desarrollo <span className="font-mono text-amber">{data.config.develop}</span></span>
-            {data.current && <span className="ml-auto">actual: <span className="font-mono text-gray-100">{data.current.kind}/{data.current.name}</span></span>}
+            <span>{tx("producción")} <span className="font-mono text-amber">{data.config.master}</span></span>
+            <span>{tx("desarrollo")} <span className="font-mono text-amber">{data.config.develop}</span></span>
+            {data.current && <span className="ml-auto">{tx("actual:")} <span className="font-mono text-gray-100">{data.current.kind}/{data.current.name}</span></span>}
           </div>
           {KINDS.map(({ kind, label }) => (
             <div key={kind} className="space-y-2">
@@ -89,23 +90,23 @@ export default function GitflowModal({ onClose }: ToolProps) {
               {data[kind].map((n) => (
                 <div key={n} className="flex items-center gap-2 rounded-md border border-line bg-panel px-3 py-1.5 transition hover:border-amber/40">
                   <span className="font-mono text-gray-400">{data.config[kind]}</span><span className="flex-1 font-semibold text-gray-100">{n}</span>
-                  <Btn small onClick={() => finish(kind, n)} busy={busy === `f:${kind}:${n}`}><Flag size={11} /> Finish</Btn>
+                  <Btn small onClick={() => finish(kind, n)} busy={busy === `f:${kind}:${n}`}><Flag size={11} /> {tx("Finish")}</Btn>
                 </div>
               ))}
               <div className="flex gap-2">
-                <input className={inputCls} placeholder={`Nombre del ${kind}`} value={names[kind]} onChange={(e) => setNames({ ...names, [kind]: e.target.value })}
+                <input className={inputCls} placeholder={tx("Nombre del {0}", kind)} value={names[kind]} onChange={(e) => setNames({ ...names, [kind]: e.target.value })}
                   onKeyDown={(e) => { if (e.key === "Enter" && names[kind].trim()) void start(kind); }} />
-                <Btn variant="primary" onClick={() => start(kind)} disabled={!names[kind].trim()} busy={busy === `s:${kind}`}>Start</Btn>
+                <Btn variant="primary" onClick={() => start(kind)} disabled={!names[kind].trim()} busy={busy === `s:${kind}`}>{tx("Start")}</Btn>
               </div>
             </div>
           ))}
           {data.support.length > 0 && (
             <div className="space-y-1">
-              <SectionTitle>Support</SectionTitle>
+              <SectionTitle>{tx("Support")}</SectionTitle>
               {data.support.map((n) => <div key={n} className="font-mono text-gray-300">{data.config.support}{n}</div>)}
             </div>
           )}
-          <p className="text-[13px] text-gray-500">Los conflictos al finalizar dejan el merge en curso: resuélvelos desde el banner.</p>
+          <p className="text-[13px] text-gray-500">{tx("Los conflictos al finalizar dejan el merge en curso: resuélvelos desde el banner.")}</p>
         </div>
       )}
     </Modal>

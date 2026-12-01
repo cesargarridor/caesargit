@@ -10,13 +10,14 @@ import { ContextMenu, type CtxItem } from "./ContextMenu";
 import { LANE_COUNT, laneVar } from "../../lib/themes";
 import { beginRefDrag, dropAttrs, type DragSource } from "../graph/DragDropLayer";
 
+import { tx } from "../../lib/i18n";
 // Compatibilidad: otros componentes importaban estos símbolos desde aquí.
 export { ContextMenu, type CtxItem } from "./ContextMenu";
 
 export const FILTER_EVENT = "caesargit:filter";
 
 const st = () => useRepoStore.getState();
-const copy = (text: string, what: string) => void navigator.clipboard.writeText(text).then(() => st().toast(`${what} copiado`, "info"));
+const copy = (text: string, what: string) => void navigator.clipboard.writeText(text).then(() => st().toast(tx("{0} copiado", what), "info"));
 const shortOf = (name: string, remote: string) => (name.startsWith(remote + "/") ? name.slice(remote.length + 1) : name);
 const baseName = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
 
@@ -92,15 +93,15 @@ function Section(props: {
 }
 
 const SECTIONS: { id: string; label: string }[] = [
-  { id: "pinned", label: "Pinned" }, { id: "local", label: "Local" }, { id: "remote", label: "Remote" }, { id: "tags", label: "Tags" },
-  { id: "stashes", label: "Stashes" }, { id: "submodules", label: "Submodules" }, { id: "worktrees", label: "Worktrees" },
+  { id: "pinned", label: tx("Pinned") }, { id: "local", label: tx("Local") }, { id: "remote", label: tx("Remote") }, { id: "tags", label: tx("Tags") },
+  { id: "stashes", label: tx("Stashes") }, { id: "submodules", label: tx("Submodules") }, { id: "worktrees", label: tx("Worktrees") },
 ];
 
 const colorItems = (name: string, current: number | undefined): CtxItem[] => [
-  { label: "Automático", checked: current === undefined, onClick: () => st().setBranchColor(name, null) },
+  { label: tx("Automático"), checked: current === undefined, onClick: () => st().setBranchColor(name, null) },
   { sep: true },
   ...Array.from({ length: LANE_COUNT }, (_, i) => ({
-    label: `Color ${i + 1}`, swatch: laneVar(i), checked: current === i, onClick: () => st().setBranchColor(name, i),
+    label: tx("Color {0}", i + 1), swatch: laneVar(i), checked: current === i, onClick: () => st().setBranchColor(name, i),
   })),
 ];
 
@@ -159,9 +160,9 @@ export function Sidebar() {
   const select = (sha: string) => st().setSelection({ kind: "commit", sha });
   const confirmDelete = async (names: string[]) => {
     const ok = await st().confirm({
-      title: names.length > 1 ? `Eliminar ${names.length} ramas` : "Eliminar rama",
-      message: names.length > 1 ? `Se eliminarán (aunque no estén fusionadas): ${names.join(", ")}.` : `Se eliminará ${names[0]} aunque no esté fusionada.`,
-      confirmLabel: "Eliminar", danger: true,
+      title: names.length > 1 ? tx("Eliminar {0} ramas", names.length) : tx("Eliminar rama"),
+      message: names.length > 1 ? tx("Se eliminarán (aunque no estén fusionadas): {0}.", names.join(", ")) : tx("Se eliminará {0} aunque no esté fusionada.", names[0]),
+      confirmLabel: tx("Eliminar"), danger: true,
     });
     if (ok) { await st().act("delete_branches", { names, force: true }); setSel([]); }
   };
@@ -170,7 +171,7 @@ export function Sidebar() {
   const sectionMenu = (extra: CtxItem[] = []): CtxItem[] => [
     ...extra,
     ...(extra.length ? [{ sep: true } as CtxItem] : []),
-    { label: "Mostrar / ocultar secciones", disabled: true },
+    { label: tx("Mostrar / ocultar secciones"), disabled: true },
     ...SECTIONS.map((s) => ({
       label: s.label, checked: showSec(s.id),
       onClick: () => st().setRepoPrefs({ hiddenSections: showSec(s.id) ? [...hiddenSections, s.id] : hiddenSections.filter((x) => x !== s.id) }),
@@ -180,202 +181,202 @@ export function Sidebar() {
 
   // ---------- menús ----------
   const refVisibility = (name: string): CtxItem[] => [
-    { label: hiddenRefs.includes(name) ? "Show" : "Hide", onClick: () => st().toggleHidden(name) },
-    { label: soloRef === name ? "Unsolo" : "Solo", checked: soloRef === name, onClick: () => st().toggleSolo(name) },
+    { label: hiddenRefs.includes(name) ? tx("Show") : tx("Hide"), onClick: () => st().toggleHidden(name) },
+    { label: soloRef === name ? tx("Unsolo") : tx("Solo"), checked: soloRef === name, onClick: () => st().toggleSolo(name) },
   ];
 
   const localMenu = (b: BranchInfo): CtxItem[] => {
     if (sel.length > 1 && sel.includes(b.name)) {
       const del = sel.filter((n) => n !== current);
       return [
-        { label: `Delete ${del.length} branches`, danger: true, disabled: del.length === 0, onClick: () => void confirmDelete(del) },
-        { label: `Hide ${sel.length} branches`, onClick: () => st().hideRefs(sel, true) },
-        { label: `Show ${sel.length} branches`, onClick: () => st().hideRefs(sel, false) },
+        { label: tx("Delete {0} branches", del.length), danger: true, disabled: del.length === 0, onClick: () => void confirmDelete(del) },
+        { label: tx("Hide {0} branches", sel.length), onClick: () => st().hideRefs(sel, true) },
+        { label: tx("Show {0} branches", sel.length), onClick: () => st().hideRefs(sel, false) },
       ];
     }
     const wt = worktreeBranches.get(b.name);
     const upRemote = b.upstream ? remoteOfUpstream(b.upstream) : firstRemote;
     return [
-      { label: "Checkout", disabled: b.isHead, onClick: () => void gitActions.checkout(b.name) },
-      { label: `Merge ${b.name} into ${current ?? "HEAD"}`, disabled: b.isHead, onClick: () => void st().act("merge_branch", { name: b.name, mode: "default" }) },
-      { label: `Rebase ${current ?? "HEAD"} onto ${b.name}`, disabled: b.isHead, onClick: () => void st().act("rebase_onto", { name: b.name }) },
-      { label: `Fast-forward ${current ?? "HEAD"} to ${b.name}`, disabled: b.isHead || !current, onClick: () => void st().act("fast_forward_branch", { name: current, target: b.name }) },
+      { label: tx("Checkout"), disabled: b.isHead, onClick: () => void gitActions.checkout(b.name) },
+      { label: tx("Merge {0} into {1}", b.name, current ?? "HEAD"), disabled: b.isHead, onClick: () => void st().act("merge_branch", { name: b.name, mode: "default" }) },
+      { label: tx("Rebase {0} onto {1}", current ?? "HEAD", b.name), disabled: b.isHead, onClick: () => void st().act("rebase_onto", { name: b.name }) },
+      { label: tx("Fast-forward {0} to {1}", current ?? "HEAD", b.name), disabled: b.isHead || !current, onClick: () => void st().act("fast_forward_branch", { name: current, target: b.name }) },
       { sep: true },
-      { label: "Create branch here…", onClick: () => void gitActions.createBranch(b.name) },
-      { label: "Create worktree from…", onClick: async () => {
-        const r = await st().ask({ title: `Worktree desde ${b.name}`, message: "Si indicas una rama nueva se crea desde esta; si no, se saca esta rama.",
-          fields: [{ key: "path", label: "Carpeta (ruta absoluta)" }, { key: "nb", label: "Rama nueva (opcional)", optional: true }], confirmLabel: "Crear" });
+      { label: tx("Create branch here…"), onClick: () => void gitActions.createBranch(b.name) },
+      { label: tx("Create worktree from…"), onClick: async () => {
+        const r = await st().ask({ title: tx("Worktree desde {0}", b.name), message: tx("Si indicas una rama nueva se crea desde esta; si no, se saca esta rama."),
+          fields: [{ key: "path", label: tx("Carpeta (ruta absoluta)") }, { key: "nb", label: tx("Rama nueva (opcional)"), optional: true }], confirmLabel: tx("Crear") });
         if (!r) return;
         const nb = r.nb?.trim();
         await st().act("add_worktree", nb
           ? { path: r.path.trim(), branch: nb, newBranch: true, startPoint: b.name }
           : { path: r.path.trim(), branch: b.name, newBranch: false });
       } },
-      ...(wt ? [{ label: "Open this worktree in new tab", onClick: () => void st().openRepo(wt.path) } as CtxItem] : []),
+      ...(wt ? [{ label: tx("Open this worktree in new tab"), onClick: () => void st().openRepo(wt.path) } as CtxItem] : []),
       { sep: true },
-      { label: "Rename…", onClick: async () => {
-        const r = await st().ask({ title: `Renombrar ${b.name}`, fields: [{ key: "n", label: "Nuevo nombre", initial: b.name }], confirmLabel: "Renombrar" });
+      { label: tx("Rename…"), onClick: async () => {
+        const r = await st().ask({ title: tx("Renombrar {0}", b.name), fields: [{ key: "n", label: tx("Nuevo nombre"), initial: b.name }], confirmLabel: tx("Renombrar") });
         if (r?.n?.trim() && r.n.trim() !== b.name) await st().act("rename_branch", { old: b.name, new: r.n.trim() });
       } },
-      { label: "Delete…", danger: true, disabled: b.isHead, onClick: () => void confirmDelete([b.name]) },
-      ...(b.upstream ? [{ label: "Delete local and remote…", danger: true, disabled: b.isHead, onClick: async () => {
+      { label: tx("Delete…"), danger: true, disabled: b.isHead, onClick: () => void confirmDelete([b.name]) },
+      ...(b.upstream ? [{ label: tx("Delete local and remote…"), danger: true, disabled: b.isHead, onClick: async () => {
         const up = b.upstream as string;
-        const ok = await st().confirm({ title: "Eliminar rama local y remota", message: `Se eliminará ${b.name} y ${up}. La rama remota no se puede recuperar.`, confirmLabel: "Eliminar", danger: true });
+        const ok = await st().confirm({ title: tx("Eliminar rama local y remota"), message: tx("Se eliminará {0} y {1}. La rama remota no se puede recuperar.", b.name, up), confirmLabel: tx("Eliminar"), danger: true });
         if (!ok) return;
         await st().act("delete_branch", { name: b.name, force: true });
         await st().act("delete_remote_branch", { remote: upRemote, branch: shortOf(up, upRemote) });
       } } as CtxItem] : []),
       { sep: true },
-      { label: t.repoPrefs.pinnedRefs.includes(b.name) ? "Unpin" : "Pin to left", onClick: () => st().togglePin(b.name) },
+      { label: t.repoPrefs.pinnedRefs.includes(b.name) ? tx("Unpin") : tx("Pin to left"), onClick: () => st().togglePin(b.name) },
       ...refVisibility(b.name),
-      { label: "Change branch color", children: colorItems(b.name, branchColors[b.name]) },
+      { label: tx("Change branch color"), children: colorItems(b.name, branchColors[b.name]) },
       { sep: true },
-      { label: "Set upstream", disabled: remotesAll.length === 0,
+      { label: tx("Set upstream"), disabled: remotesAll.length === 0,
         children: remotesAll.map((r) => ({ label: r.name, checked: b.upstream === r.name, onClick: () => void st().act("set_upstream", { branch: b.name, remoteBranch: r.name }) })) },
-      ...(b.upstream ? [{ label: `Unset upstream (${b.upstream})`, onClick: () => void st().act("unset_upstream", { branch: b.name }) } as CtxItem] : []),
-      { label: "Push", onClick: () => (b.isHead ? void gitActions.push(false)
+      ...(b.upstream ? [{ label: tx("Unset upstream ({0})", b.upstream), onClick: () => void st().act("unset_upstream", { branch: b.name }) } as CtxItem] : []),
+      { label: tx("Push"), onClick: () => (b.isHead ? void gitActions.push(false)
         : void st().act("push_branch", { remote: upRemote, local: b.name, remoteBranch: b.upstream ? shortOf(b.upstream, upRemote) : b.name, force: false })) },
-      { label: "Pull", disabled: !b.upstream, onClick: () => (b.isHead ? void gitActions.pull() : void st().act("fast_forward_branch", { name: b.name })) },
-      { label: "Fetch", onClick: () => void gitActions.fetch(true, false) },
+      { label: tx("Pull"), disabled: !b.upstream, onClick: () => (b.isHead ? void gitActions.pull() : void st().act("fast_forward_branch", { name: b.name })) },
+      { label: tx("Fetch"), onClick: () => void gitActions.fetch(true, false) },
       { sep: true },
-      { label: "Copy branch name", onClick: () => copy(b.name, "Nombre") },
+      { label: tx("Copy branch name"), onClick: () => copy(b.name, "Nombre") },
     ];
   };
 
   const remoteMenu = (b: BranchInfo, remote: string): CtxItem[] => {
     const short = shortOf(b.name, remote);
     return [
-      { label: "Checkout (tracking)", onClick: () => void st().act("checkout_remote_branch", { remoteBranch: b.name }) },
-      { label: `Merge ${b.name} into ${current ?? "HEAD"}`, onClick: () => void st().act("merge_branch", { name: b.name, mode: "default" }) },
-      { label: `Rebase ${current ?? "HEAD"} onto ${b.name}`, onClick: () => void st().act("rebase_onto", { name: b.name }) },
-      { label: "Create branch here…", onClick: () => void gitActions.createBranch(b.name) },
-      { label: "Pull into current", onClick: async () => {
+      { label: tx("Checkout (tracking)"), onClick: () => void st().act("checkout_remote_branch", { remoteBranch: b.name }) },
+      { label: tx("Merge {0} into {1}", b.name, current ?? "HEAD"), onClick: () => void st().act("merge_branch", { name: b.name, mode: "default" }) },
+      { label: tx("Rebase {0} onto {1}", current ?? "HEAD", b.name), onClick: () => void st().act("rebase_onto", { name: b.name }) },
+      { label: tx("Create branch here…"), onClick: () => void gitActions.createBranch(b.name) },
+      { label: tx("Pull into current"), onClick: async () => {
         await st().act("fetch", { all: false, prune: false });
         await st().act("merge_branch", { name: b.name, mode: "default" });
       } },
       { sep: true },
-      { label: t.repoPrefs.pinnedRefs.includes(b.name) ? "Unpin" : "Pin to left", onClick: () => st().togglePin(b.name) },
+      { label: t.repoPrefs.pinnedRefs.includes(b.name) ? tx("Unpin") : tx("Pin to left"), onClick: () => st().togglePin(b.name) },
       ...refVisibility(b.name),
-      { label: "Change branch color", children: colorItems(b.name, branchColors[b.name]) },
+      { label: tx("Change branch color"), children: colorItems(b.name, branchColors[b.name]) },
       { sep: true },
-      { label: "Delete remote branch", danger: true, onClick: async () => {
-        const ok = await st().confirm({ title: "Eliminar rama remota", message: `Se eliminará ${short} de ${remote}. No se puede deshacer.`, confirmLabel: "Eliminar", danger: true });
+      { label: tx("Delete remote branch"), danger: true, onClick: async () => {
+        const ok = await st().confirm({ title: tx("Eliminar rama remota"), message: tx("Se eliminará {0} de {1}. No se puede deshacer.", short, remote), confirmLabel: tx("Eliminar"), danger: true });
         if (ok) await st().act("delete_remote_branch", { remote, branch: short });
       } },
-      { label: "Copy branch name", onClick: () => copy(b.name, "Nombre") },
+      { label: tx("Copy branch name"), onClick: () => copy(b.name, "Nombre") },
     ];
   };
 
   const addRemote = async () => {
-    const r = await st().ask({ title: "Añadir remoto", fields: [{ key: "name", label: "Nombre", placeholder: "origin" }, { key: "url", label: "URL" }], confirmLabel: "Añadir" });
+    const r = await st().ask({ title: tx("Añadir remoto"), fields: [{ key: "name", label: tx("Nombre"), placeholder: "origin" }, { key: "url", label: "URL" }], confirmLabel: tx("Añadir") });
     if (r) await st().act("add_remote", { name: r.name.trim(), url: r.url.trim() });
   };
   const remoteHeaderMenu = (remote: string): CtxItem[] => {
     const info = t.remotes.find((r) => r.name === remote);
     return [
-      { label: `Fetch ${remote}`, onClick: () => void gitActions.fetch(true, false) },
-      { label: "Edit…", onClick: async () => {
-        const r = await st().ask({ title: `Editar remoto ${remote}`, fields: [{ key: "url", label: "URL", initial: info?.fetchUrl ?? "" }], confirmLabel: "Guardar" });
+      { label: tx("Fetch {0}", remote), onClick: () => void gitActions.fetch(true, false) },
+      { label: tx("Edit…"), onClick: async () => {
+        const r = await st().ask({ title: tx("Editar remoto {0}", remote), fields: [{ key: "url", label: "URL", initial: info?.fetchUrl ?? "" }], confirmLabel: tx("Guardar") });
         if (r?.url.trim()) await st().act("set_remote_url", { name: remote, url: r.url.trim() });
       } },
-      { label: "Delete…", danger: true, onClick: async () => {
-        if (await st().confirm({ title: "Eliminar remoto", message: `Se quitará el remoto ${remote} y sus ramas de seguimiento.`, confirmLabel: "Eliminar", danger: true }))
+      { label: tx("Delete…"), danger: true, onClick: async () => {
+        if (await st().confirm({ title: tx("Eliminar remoto"), message: tx("Se quitará el remoto {0} y sus ramas de seguimiento.", remote), confirmLabel: tx("Eliminar"), danger: true }))
           await st().act("remove_remote", { name: remote });
       } },
       { sep: true },
-      { label: "Add remote…", onClick: () => void addRemote() },
-      { label: "Manage remotes…", onClick: () => st().setModal({ kind: "remotes" }) },
+      { label: tx("Add remote…"), onClick: () => void addRemote() },
+      { label: tx("Manage remotes…"), onClick: () => st().setModal({ kind: "remotes" }) },
     ];
   };
 
   const tagMenu = (x: TagInfo): CtxItem[] => [
-    { label: "Checkout", onClick: () => void gitActions.checkout(x.name) },
-    { label: "Create branch here…", onClick: () => void gitActions.createBranch(x.name) },
-    { label: "Create Tag here…", onClick: async () => {
-      const r = await st().ask({ title: `Nuevo tag en ${x.name}`, fields: [{ key: "n", label: "Nombre" }, { key: "m", label: "Mensaje (opcional, crea tag anotado)", optional: true }], confirmLabel: "Crear" });
+    { label: tx("Checkout"), onClick: () => void gitActions.checkout(x.name) },
+    { label: tx("Create branch here…"), onClick: () => void gitActions.createBranch(x.name) },
+    { label: tx("Create Tag here…"), onClick: async () => {
+      const r = await st().ask({ title: tx("Nuevo tag en {0}", x.name), fields: [{ key: "n", label: tx("Nombre") }, { key: "m", label: tx("Mensaje (opcional, crea tag anotado)"), optional: true }], confirmLabel: tx("Crear") });
       if (r?.n?.trim()) await st().act("create_tag", { name: r.n.trim(), target: x.sha, message: r.m?.trim() || null });
     } },
-    { label: "Push Tag", onClick: () => void st().act("push_tag", { remote: firstRemote, name: x.name }) },
+    { label: tx("Push Tag"), onClick: () => void st().act("push_tag", { remote: firstRemote, name: x.name }) },
     { sep: true },
-    { label: "Delete Tag", danger: true, onClick: async () => {
-      if (await st().confirm({ title: "Eliminar tag", message: `Se eliminará el tag ${x.name} localmente.`, confirmLabel: "Eliminar", danger: true }))
+    { label: tx("Delete Tag"), danger: true, onClick: async () => {
+      if (await st().confirm({ title: tx("Eliminar tag"), message: tx("Se eliminará el tag {0} localmente.", x.name), confirmLabel: tx("Eliminar"), danger: true }))
         await st().act("delete_tag", { name: x.name });
     } },
-    { label: `Delete Tag from ${firstRemote}`, danger: true, onClick: async () => {
-      if (await st().confirm({ title: "Eliminar tag remoto", message: `Se eliminará ${x.name} de ${firstRemote}.`, confirmLabel: "Eliminar", danger: true }))
+    { label: tx("Delete Tag from {0}", firstRemote), danger: true, onClick: async () => {
+      if (await st().confirm({ title: tx("Eliminar tag remoto"), message: tx("Se eliminará {0} de {1}.", x.name, firstRemote), confirmLabel: tx("Eliminar"), danger: true }))
         await st().act("delete_remote_tag", { remote: firstRemote, name: x.name });
     } },
     { sep: true },
     ...refVisibility(x.name),
-    { label: "Copy tag name", onClick: () => copy(x.name, "Nombre") },
+    { label: tx("Copy tag name"), onClick: () => copy(x.name, "Nombre") },
   ];
 
   const stashMenu = (s: StashEntry): CtxItem[] => [
-    { label: "Apply", onClick: () => void st().act("stash_apply", { index: s.index }) },
-    { label: "Pop", onClick: () => void st().act("stash_pop", { index: s.index }) },
-    { label: "Apply file…", onClick: async () => {
-      const r = await st().ask({ title: `Aplicar un archivo de ${s.refName}`, fields: [{ key: "p", label: "Ruta del archivo (relativa al repo)" }], confirmLabel: "Aplicar" });
+    { label: tx("Apply"), onClick: () => void st().act("stash_apply", { index: s.index }) },
+    { label: tx("Pop"), onClick: () => void st().act("stash_pop", { index: s.index }) },
+    { label: tx("Apply file…"), onClick: async () => {
+      const r = await st().ask({ title: tx("Aplicar un archivo de {0}", s.refName), fields: [{ key: "p", label: tx("Ruta del archivo (relativa al repo)") }], confirmLabel: tx("Aplicar") });
       if (r?.p.trim()) await st().act("stash_apply_file", { index: s.index, path: r.p.trim() });
     } },
-    { label: "Branch from Stash…", onClick: async () => {
-      const r = await st().ask({ title: "Rama desde stash", fields: [{ key: "n", label: "Nombre de la rama" }], confirmLabel: "Crear" });
+    { label: tx("Branch from Stash…"), onClick: async () => {
+      const r = await st().ask({ title: tx("Rama desde stash"), fields: [{ key: "n", label: tx("Nombre de la rama") }], confirmLabel: tx("Crear") });
       if (r?.n?.trim()) await st().act("stash_branch", { index: s.index, name: r.n.trim() });
     } },
-    { label: "Edit stash message…", onClick: async () => {
-      const r = await st().ask({ title: `Mensaje de ${s.refName}`, fields: [{ key: "m", label: "Mensaje", initial: s.message }], confirmLabel: "Guardar" });
+    { label: tx("Edit stash message…"), onClick: async () => {
+      const r = await st().ask({ title: tx("Mensaje de {0}", s.refName), fields: [{ key: "m", label: tx("Mensaje"), initial: s.message }], confirmLabel: tx("Guardar") });
       if (r?.m.trim()) await st().act("stash_rename", { index: s.index, message: r.m.trim() });
     } },
     { sep: true },
-    { label: "Delete", danger: true, onClick: async () => {
-      if (await st().confirm({ title: "Descartar stash", message: `Se eliminará ${s.refName}: ${s.message}`, confirmLabel: "Drop", danger: true }))
+    { label: tx("Delete"), danger: true, onClick: async () => {
+      if (await st().confirm({ title: tx("Descartar stash"), message: tx("Se eliminará {0}: {1}", s.refName, s.message), confirmLabel: tx("Drop"), danger: true }))
         await st().act("stash_drop", { index: s.index });
     } },
     { sep: true },
-    { label: "Copy message", onClick: () => copy(s.message || s.refName, "Mensaje") },
+    { label: tx("Copy message"), onClick: () => copy(s.message || s.refName, "Mensaje") },
   ];
 
   const subPath = (x: Submodule) => `${t.info.path.replace(/[\\/]$/, "")}/${x.path}`;
   const subMenu = (x: Submodule): CtxItem[] => [
-    { label: "Open", disabled: x.status === "uninitialized", onClick: () => void st().openRepo(subPath(x)) },
-    { label: "Update", onClick: () => void st().act("submodule_update", { recursive: false, remote: false, path: x.path }) },
-    { label: "Init", disabled: x.status !== "uninitialized", onClick: () => void st().act("submodule_init", { path: x.path }) },
+    { label: tx("Open"), disabled: x.status === "uninitialized", onClick: () => void st().openRepo(subPath(x)) },
+    { label: tx("Update"), onClick: () => void st().act("submodule_update", { recursive: false, remote: false, path: x.path }) },
+    { label: tx("Init"), disabled: x.status !== "uninitialized", onClick: () => void st().act("submodule_init", { path: x.path }) },
     { sep: true },
-    { label: "Remove…", danger: true, onClick: async () => {
-      if (await st().confirm({ title: "Eliminar submódulo", message: `Se hará deinit y se borrará ${x.path} del repositorio.`, confirmLabel: "Eliminar", danger: true }))
+    { label: tx("Remove…"), danger: true, onClick: async () => {
+      if (await st().confirm({ title: tx("Eliminar submódulo"), message: tx("Se hará deinit y se borrará {0} del repositorio.", x.path), confirmLabel: tx("Eliminar"), danger: true }))
         await st().act("submodule_remove", { path: x.path });
     } },
   ];
   const subHeaderMenu = (): CtxItem[] => [
-    { label: "Update all (recursive)", onClick: () => void st().act("submodule_update", { recursive: true, remote: false }) },
-    { label: "Init all", onClick: () => void st().act("submodule_init", {}) },
-    { label: "Sync", onClick: () => void st().act("submodule_sync", { recursive: true }) },
-    { label: "Add submodule…", onClick: async () => {
-      const r = await st().ask({ title: "Añadir submódulo", fields: [{ key: "url", label: "URL" }, { key: "path", label: "Carpeta dentro del repo" }], confirmLabel: "Añadir" });
+    { label: tx("Update all (recursive)"), onClick: () => void st().act("submodule_update", { recursive: true, remote: false }) },
+    { label: tx("Init all"), onClick: () => void st().act("submodule_init", {}) },
+    { label: tx("Sync"), onClick: () => void st().act("submodule_sync", { recursive: true }) },
+    { label: tx("Add submodule…"), onClick: async () => {
+      const r = await st().ask({ title: tx("Añadir submódulo"), fields: [{ key: "url", label: "URL" }, { key: "path", label: tx("Carpeta dentro del repo") }], confirmLabel: tx("Añadir") });
       if (r) await st().act("submodule_add", { url: r.url.trim(), path: r.path.trim() });
     } },
-    { label: "Manage submodules…", onClick: () => st().setModal({ kind: "submodules" }) },
+    { label: tx("Manage submodules…"), onClick: () => st().setModal({ kind: "submodules" }) },
   ];
 
   const wtMenu = (w: Worktree): CtxItem[] => [
-    { label: "Open in new tab", disabled: w.isMain, onClick: () => void st().openRepo(w.path) },
-    { label: w.locked ? "Unlock" : "Lock", disabled: w.isMain, onClick: async () => {
+    { label: tx("Open in new tab"), disabled: w.isMain, onClick: () => void st().openRepo(w.path) },
+    { label: w.locked ? tx("Unlock") : tx("Lock"), disabled: w.isMain, onClick: async () => {
       if (w.locked) { await st().act("unlock_worktree", { path: w.path }); return; }
-      const r = await st().ask({ title: "Bloquear worktree", fields: [{ key: "r", label: "Motivo (opcional)", optional: true }], confirmLabel: "Bloquear" });
+      const r = await st().ask({ title: tx("Bloquear worktree"), fields: [{ key: "r", label: tx("Motivo (opcional)"), optional: true }], confirmLabel: tx("Bloquear") });
       if (r) await st().act("lock_worktree", { path: w.path, reason: r.r?.trim() || undefined });
     } },
-    { label: "Remove…", danger: true, disabled: w.isMain, onClick: async () => {
-      const r = await st().ask({ title: "Eliminar worktree", message: w.path, confirmLabel: "Eliminar", danger: true,
-        fields: [{ key: "force", label: "Forzar (aunque tenga cambios)", type: "checkbox" }, { key: "del", label: "Borrar también la rama", type: "checkbox" }] });
+    { label: tx("Remove…"), danger: true, disabled: w.isMain, onClick: async () => {
+      const r = await st().ask({ title: tx("Eliminar worktree"), message: w.path, confirmLabel: tx("Eliminar"), danger: true,
+        fields: [{ key: "force", label: tx("Forzar (aunque tenga cambios)"), type: "checkbox" }, { key: "del", label: tx("Borrar también la rama"), type: "checkbox" }] });
       if (r) await st().act("remove_worktree", { path: w.path, force: r.force === "true", deleteBranch: r.del === "true" });
     } },
     { sep: true },
-    { label: "Copy path", onClick: () => copy(w.path, "Ruta") },
+    { label: tx("Copy path"), onClick: () => copy(w.path, "Ruta") },
   ];
   const wtHeaderMenu = (): CtxItem[] => [
-    { label: "Add worktree…", onClick: () => st().setModal({ kind: "worktrees" }) },
-    { label: "Prune", onClick: async () => {
+    { label: tx("Add worktree…"), onClick: () => st().setModal({ kind: "worktrees" }) },
+    { label: tx("Prune"), onClick: async () => {
       const n = await st().act<number>("prune_worktrees");
-      if (n !== undefined) st().toast(`Worktrees obsoletos eliminados: ${n}`, "info");
+      if (n !== undefined) st().toast(tx("Worktrees obsoletos eliminados: {0}", n), "info");
     } },
   ];
 
@@ -384,8 +385,8 @@ export function Sidebar() {
     ? <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: laneVar(branchColors[name]) }} /> : null);
   const visBtns = (name: string) => (
     <>
-      <IconBtn title={t.repoPrefs.pinnedRefs.includes(name) ? "Unpin" : "Pin to left"} on={t.repoPrefs.pinnedRefs.includes(name)} onClick={() => st().togglePin(name)}><Pin size={11} /></IconBtn>
-      <IconBtn title={hiddenRefs.includes(name) ? "Mostrar en el grafo" : "Ocultar del grafo"} on={hiddenRefs.includes(name)} onClick={() => st().toggleHidden(name)}>
+      <IconBtn title={t.repoPrefs.pinnedRefs.includes(name) ? tx("Unpin") : tx("Pin to left")} on={t.repoPrefs.pinnedRefs.includes(name)} onClick={() => st().togglePin(name)}><Pin size={11} /></IconBtn>
+      <IconBtn title={hiddenRefs.includes(name) ? tx("Mostrar en el grafo") : tx("Ocultar del grafo")} on={hiddenRefs.includes(name)} onClick={() => st().toggleHidden(name)}>
         {hiddenRefs.includes(name) ? <EyeOff size={11} /> : <Eye size={11} />}
       </IconBtn>
     </>
@@ -400,7 +401,7 @@ export function Sidebar() {
     setSel([b.name]); setAnchor(b.name); select(b.sha);
   };
 
-  const soloTag = (name: string) => (soloRef === name ? <span className="ml-1 text-[11px] font-semibold uppercase text-amber">solo</span> : null);
+  const soloTag = (name: string) => (soloRef === name ? <span className="ml-1 text-[11px] font-semibold uppercase text-amber">{tx("solo")}</span> : null);
 
   const localRow = (b: BranchInfo, depth: number, label?: string) => (
     <Row key={"l:" + b.name} depth={depth} selected={sel.includes(b.name)} dim={hiddenRefs.includes(b.name)} bold={b.isHead}
@@ -462,11 +463,11 @@ export function Sidebar() {
       <div className="flex items-center gap-1 p-2">
         <div className="flex flex-1 items-center gap-1.5 rounded-md border border-line bg-app px-2 py-1 focus-within:border-amber">
           <Search size={12} className="text-gray-500" />
-          <input ref={filterRef} value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter (⌘⌥F)"
+          <input ref={filterRef} value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={tx("Filter (⌘⌥F)")}
             onKeyDown={(e) => { if (e.key === "Escape") { setFilter(""); (e.target as HTMLInputElement).blur(); } }}
             className="w-full bg-transparent text-xs outline-none placeholder:text-gray-600" />
         </div>
-        <button className="rounded p-1 text-gray-500 hover:bg-elev hover:text-gray-100" title="Secciones"
+        <button className="rounded p-1 text-gray-500 hover:bg-elev hover:text-gray-100" title={tx("Secciones")}
           onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.left, y: r.bottom + 2, items: sectionMenu() }); }}>
           <MoreHorizontal size={14} />
         </button>
@@ -475,26 +476,26 @@ export function Sidebar() {
         {/* hueco flexible entre las secciones abiertas (order 0) y las plegadas (order 2) */}
         <div className="min-h-2 flex-1" style={{ order: 1 }} />
         {showSec("pinned") && pinnedBranches.length > 0 && (
-          <Section title="Pinned" count={pinnedBranches.length} icon={<Pin size={16} />} onMenu={(e) => open(e, sectionMenu())}>
+          <Section title={tx("Pinned")} count={pinnedBranches.length} icon={<Pin size={16} />} onMenu={(e) => open(e, sectionMenu())}>
             {pinnedBranches.map((b) => (b.isRemote ? remoteRow(b, b.remote ?? b.name.split("/")[0], 0, b.name) : localRow(b, 0)))}
           </Section>
         )}
         {showSec("local") && (
-          <Section title="Local" count={local.length} icon={<GitBranch size={16} />} forceOpen={!!q}
+          <Section title={tx("Local")} count={local.length} icon={<GitBranch size={16} />} forceOpen={!!q}
             onMenu={(e) => open(e, sectionMenu([
-              { label: "Create branch…", onClick: () => void gitActions.createBranch() },
-              { label: "Hide all in graph", disabled: allHidden(local.map((b) => b.name)), onClick: () => st().hideRefs(local.map((b) => b.name), true) },
-              { label: "Show all in graph", onClick: () => st().hideRefs(local.map((b) => b.name), false) },
+              { label: tx("Create branch…"), onClick: () => void gitActions.createBranch() },
+              { label: tx("Hide all in graph"), disabled: allHidden(local.map((b) => b.name)), onClick: () => st().hideRefs(local.map((b) => b.name), true) },
+              { label: tx("Show all in graph"), onClick: () => st().hideRefs(local.map((b) => b.name), false) },
             ]))}>
             {renderTree(localTree, 0, "l/", (b, d, label) => localRow(b, d, label))}
           </Section>
         )}
         {showSec("remote") && (
-          <Section title="Remote" count={remotesF.length} icon={<Cloud size={16} />} forceOpen={!!q}
+          <Section title={tx("Remote")} count={remotesF.length} icon={<Cloud size={16} />} forceOpen={!!q}
             onMenu={(e) => open(e, sectionMenu([
-              { label: "Add remote…", onClick: () => void addRemote() },
-              { label: "Hide all in graph", disabled: allHidden(remoteBranchNames), onClick: () => st().hideRefs(remoteBranchNames, true) },
-              { label: "Show all in graph", onClick: () => st().hideRefs(remoteBranchNames, false) },
+              { label: tx("Add remote…"), onClick: () => void addRemote() },
+              { label: tx("Hide all in graph"), disabled: allHidden(remoteBranchNames), onClick: () => st().hideRefs(remoteBranchNames, true) },
+              { label: tx("Show all in graph"), onClick: () => st().hideRefs(remoteBranchNames, false) },
             ]))}>
             {[...byRemote.entries()].map(([remote, bs]) => {
               const key = "remote:" + remote;
@@ -513,22 +514,22 @@ export function Sidebar() {
           </Section>
         )}
         {showSec("stashes") && (
-          <Section title="Stashes" count={stashes.length} icon={<Archive size={16} />} defaultOpen={false} forceOpen={!!q}
+          <Section title={tx("Stashes")} count={stashes.length} icon={<Archive size={16} />} defaultOpen={false} forceOpen={!!q}
             onMenu={(e) => open(e, sectionMenu([
-              { label: t.repoPrefs.hideStashesInGraph ? "Show stashes in graph" : "Hide stashes in graph",
+              { label: t.repoPrefs.hideStashesInGraph ? tx("Show stashes in graph") : tx("Hide stashes in graph"),
                 onClick: () => { st().setRepoPrefs({ hideStashesInGraph: !t.repoPrefs.hideStashesInGraph }); void st().refresh(); } },
             ]))}>
             {stashes.map((s) => (
               <Row key={s.refName} title={`${s.refName} · ${s.branch}`} icon={<Archive size={12} className="shrink-0 text-gray-500" />}
                 label={s.message || s.refName}
-                actions={<IconBtn title="Apply" onClick={() => void st().act("stash_apply", { index: s.index })}><Check size={11} /></IconBtn>}
+                actions={<IconBtn title={tx("Apply")} onClick={() => void st().act("stash_apply", { index: s.index })}><Check size={11} /></IconBtn>}
                 onDoubleClick={() => void st().act("stash_apply", { index: s.index })}
                 onContextMenu={(e) => open(e, stashMenu(s))} />
             ))}
           </Section>
         )}
         {showSec("submodules") && (
-          <Section title="Submodules" count={subs.length} icon={<Boxes size={16} />} defaultOpen={false} forceOpen={!!q}
+          <Section title={tx("Submodules")} count={subs.length} icon={<Boxes size={16} />} defaultOpen={false} forceOpen={!!q}
             onMenu={(e) => open(e, sectionMenu(subHeaderMenu()))}>
             {subs.map((x) => (
               <Row key={x.path} title={`${x.url}\n${x.path}`} icon={<Boxes size={12} className="shrink-0 text-gray-500" />} label={x.name}
@@ -539,33 +540,33 @@ export function Sidebar() {
           </Section>
         )}
         {showSec("worktrees") && (
-          <Section title="Worktrees" count={wts.length} icon={<GitFork size={16} />} defaultOpen={false} forceOpen={!!q}
+          <Section title={tx("Worktrees")} count={wts.length} icon={<GitFork size={16} />} defaultOpen={false} forceOpen={!!q}
             onMenu={(e) => open(e, sectionMenu(wtHeaderMenu()))}>
             {wts.map((w) => (
               <Row key={w.path} title={w.path} icon={w.locked ? <Lock size={12} className="shrink-0 text-git-modified" /> : <FolderGit2 size={12} className="shrink-0 text-gray-500" />}
                 label={<>{baseName(w.path)}{w.branch && <span className="ml-1.5 font-mono text-[12px] text-gray-500">{w.branch}</span>}</>}
-                right={w.isMain ? <span className="text-[11px] uppercase text-gray-500">main</span> : w.prunable ? <span className="text-[11px] uppercase text-git-deleted">prunable</span> : undefined}
+                right={w.isMain ? <span className="text-[11px] uppercase text-gray-500">{tx("main")}</span> : w.prunable ? <span className="text-[11px] uppercase text-git-deleted">{tx("prunable")}</span> : undefined}
                 onDoubleClick={() => { if (!w.isMain) void st().openRepo(w.path); }}
                 onContextMenu={(e) => open(e, wtMenu(w))} />
             ))}
           </Section>
         )}
         {showSec("tags") && (
-          <Section title="Tags" count={tags.length} icon={<TagIcon size={16} />} defaultOpen={false} forceOpen={!!q}
+          <Section title={tx("Tags")} count={tags.length} icon={<TagIcon size={16} />} defaultOpen={false} forceOpen={!!q}
             onMenu={(e) => open(e, sectionMenu([
-              { label: "Push all tags", onClick: () => void st().act("push_all_tags", { remote: firstRemote }) },
-              { label: "Hide all in graph", onClick: () => st().hideRefs(t.tags.map((x) => x.name), true) },
-              { label: "Show all in graph", onClick: () => st().hideRefs(t.tags.map((x) => x.name), false) },
+              { label: tx("Push all tags"), onClick: () => void st().act("push_all_tags", { remote: firstRemote }) },
+              { label: tx("Hide all in graph"), onClick: () => st().hideRefs(t.tags.map((x) => x.name), true) },
+              { label: tx("Show all in graph"), onClick: () => st().hideRefs(t.tags.map((x) => x.name), false) },
             ]))}>
             {tags.map((x) => (
               <Row key={x.name} dim={hiddenRefs.includes(x.name)} title={x.message ?? x.name}
                 icon={<TagIcon size={12} className="shrink-0 text-amber/70" />} label={x.name}
-                actions={<IconBtn title={hiddenRefs.includes(x.name) ? "Mostrar" : "Ocultar"} onClick={() => st().toggleHidden(x.name)}>{hiddenRefs.includes(x.name) ? <EyeOff size={11} /> : <Eye size={11} />}</IconBtn>}
+                actions={<IconBtn title={hiddenRefs.includes(x.name) ? tx("Mostrar") : tx("Ocultar")} onClick={() => st().toggleHidden(x.name)}>{hiddenRefs.includes(x.name) ? <EyeOff size={11} /> : <Eye size={11} />}</IconBtn>}
                 onClick={() => select(x.sha)} onContextMenu={(e) => open(e, tagMenu(x))} />
             ))}
           </Section>
         )}
-        {t.status?.detached && <div className="px-3 py-2 text-[13px] text-gray-500">HEAD desacoplado</div>}
+        {t.status?.detached && <div className="px-3 py-2 text-[13px] text-gray-500">{tx("HEAD desacoplado")}</div>}
       </div>
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
     </div>

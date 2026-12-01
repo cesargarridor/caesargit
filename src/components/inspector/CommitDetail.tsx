@@ -12,6 +12,7 @@ import { FileList, ViewToggle } from "./FileTree";
 import { StatusIcon } from "./StatusIcon";
 import { copyText, diffArgs, useDiffPrefs } from "./fileUtils";
 
+import { tx } from "../../lib/i18n";
 export { fmtDate } from "./fileUtils";
 export { FileHistoryModal } from "./FileHistoryModal";
 
@@ -96,33 +97,33 @@ export default function CommitDetail() {
   const openMenu = (e: React.MouseEvent, items: MenuItem[]) => menu.open(e, items);
   const compare = (a: string, b: string) => setModal({ kind: "compare", a, b });
 
-  if (!sha) return <EmptyState art="select" title="Selecciona un commit" />;
-  if (!commit) return (loading ? <DiffSkeleton /> : <EmptyState art="select" title="Commit no disponible" />);
+  if (!sha) return <EmptyState art="select" title={tx("Selecciona un commit")} />;
+  if (!commit) return (loading ? <DiffSkeleton /> : <EmptyState art="select" title={tx("Commit no disponible")} />);
 
   const parents = commit.parents;
   const isStash = stashIndex !== null;
   const stashRef = `stash@{${stashIndex}}`;
 
   const doRevert = async () => {
-    const ok = await confirm({ title: "Revert", message: `Se creará un commit que deshace ${commit.shortSha}.`, confirmLabel: "Revert" });
+    const ok = await confirm({ title: tx("Revert"), message: tx("Se creará un commit que deshace {0}.", commit.shortSha), confirmLabel: tx("Revert") });
     if (ok) await act("revert_commit", { shas: [commit.sha] });
   };
   const stashEditMsg = async () => {
-    const r = await ask({ title: "Editar mensaje del stash", fields: [{ key: "message", label: "Mensaje", initial: commit.subject }], confirmLabel: "Guardar" });
+    const r = await ask({ title: tx("Editar mensaje del stash"), fields: [{ key: "message", label: tx("Mensaje"), initial: commit.subject }], confirmLabel: tx("Guardar") });
     if (r && r.message.trim()) await act("stash_rename", { index: stashIndex, message: r.message.trim() });
   };
   const stashDrop = async () => {
-    const ok = await confirm({ title: "Borrar stash", message: `${stashRef} se eliminará.`, confirmLabel: "Borrar", danger: true });
+    const ok = await confirm({ title: tx("Borrar stash"), message: tx("{0} se eliminará.", stashRef), confirmLabel: tx("Borrar"), danger: true });
     if (ok) { await act("stash_drop", { index: stashIndex }); setSelection(null); }
   };
 
   const fileMenu = (f: DiffFile): MenuItem[] => [
-    { label: "Open file at this commit", onClick: () => { setFile(f.path); } },
-    { label: "File history", onClick: () => setHistory(f.path) },
-    { label: "Blame", onClick: () => setModal({ kind: "blame", path: f.path, rev: commit.sha }) },
-    ...(isStash ? [{ label: "Apply this file from stash", onClick: () => void act("stash_apply_file", { index: stashIndex, path: f.path }) }] : []),
+    { label: tx("Open file at this commit"), onClick: () => { setFile(f.path); } },
+    { label: tx("File history"), onClick: () => setHistory(f.path) },
+    { label: tx("Blame"), onClick: () => setModal({ kind: "blame", path: f.path, rev: commit.sha }) },
+    ...(isStash ? [{ label: tx("Apply this file from stash"), onClick: () => void act("stash_apply_file", { index: stashIndex, path: f.path }) }] : []),
     { sep: true },
-    { label: "Copy file path", onClick: () => copyText(f.path) },
+    { label: tx("Copy file path"), onClick: () => copyText(f.path) },
   ];
 
   const renderFile = (f: DiffFile, ctx: { depth: number; tree: boolean }) => {
@@ -138,8 +139,8 @@ export default function CommitDetail() {
           {dir && <span className="min-w-0 truncate text-gray-400">{dir}</span>}
           <span className="shrink-0 font-medium text-gray-50">{f.oldPath ? `${base} ← ${f.oldPath.slice(f.oldPath.lastIndexOf("/") + 1)}` : base}</span>
         </span>
-        <button title="Blame" onClick={(e) => { e.stopPropagation(); setModal({ kind: "blame", path: f.path, rev: commit.sha }); }} className="hidden text-gray-400 hover:text-amber group-hover:block"><Search size={14} /></button>
-        <button title="File History" onClick={(e) => { e.stopPropagation(); setHistory(f.path); }} className="hidden text-gray-400 hover:text-amber group-hover:block"><History size={14} /></button>
+        <button title={tx("Blame")} onClick={(e) => { e.stopPropagation(); setModal({ kind: "blame", path: f.path, rev: commit.sha }); }} className="hidden text-gray-400 hover:text-amber group-hover:block"><Search size={14} /></button>
+        <button title={tx("File History")} onClick={(e) => { e.stopPropagation(); setHistory(f.path); }} className="hidden text-gray-400 hover:text-amber group-hover:block"><History size={14} /></button>
       </div>
     );
   };
@@ -154,13 +155,13 @@ export default function CommitDetail() {
     <div className="flex h-full min-h-0 flex-col bg-panel text-gray-200">
       {wipCount > 0 && (
         <div className="flex shrink-0 items-center justify-center gap-3 bg-amber/25 px-3 py-2 text-sm font-medium text-gray-50">
-          <span>{wipCount} file change{wipCount === 1 ? "" : "s"} in working directory</span>
-          <button onClick={() => setSelection({ kind: "wip" })} className="rounded border border-gray-100/70 px-2.5 py-0.5 text-xs font-semibold hover:bg-gray-100/15">View Changes</button>
+          <span>{wipCount} {tx("file change")}{wipCount === 1 ? "" : "s"} {tx("in working directory")}</span>
+          <button onClick={() => setSelection({ kind: "wip" })} className="rounded border border-gray-100/70 px-2.5 py-0.5 text-xs font-semibold hover:bg-gray-100/15">{tx("View Changes")}</button>
         </div>
       )}
       <div className="shrink-0 border-b border-line px-3 py-2 text-center text-[15px]">
-        <span className="text-gray-400">{isStash ? stashRef : "commit"}: </span>
-        <button title="Copiar SHA" onClick={() => copyText(commit.sha)} className="font-medium text-gray-50 hover:text-amber">{commit.shortSha}</button>
+        <span className="text-gray-400">{isStash ? stashRef : tx("commit")}: </span>
+        <button title={tx("Copiar SHA")} onClick={() => copyText(commit.sha)} className="font-medium text-gray-50 hover:text-amber">{commit.shortSha}</button>
       </div>
 
       <div className="shrink-0 px-3 pt-3">
@@ -175,12 +176,12 @@ export default function CommitDetail() {
         <Avatar name={commit.authorName} email={commit.authorEmail} size={48} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-[17px] text-gray-50" title={`${commit.authorName} <${commit.authorEmail}>`}>{commit.authorName}</div>
-          <div className="text-[14px] text-gray-300">authored {gkDate(commit.authorDate)}</div>
+          <div className="text-[14px] text-gray-300">{tx("authored")} {gkDate(commit.authorDate)}</div>
         </div>
         <div className="shrink-0 text-right text-[14px] text-gray-300">
           {parents.length > 0 && (
             <>
-              parent:{" "}
+              {tx("parent:")}{" "}
               {parents.map((p, i) => (
                 <span key={p}>{i > 0 && ","}<button onClick={() => setSelection({ kind: "commit", sha: p })} className="text-gray-50 hover:text-amber hover:underline">{p.slice(0, 6)}</button></span>
               ))}
@@ -200,19 +201,19 @@ export default function CommitDetail() {
       <div className="flex shrink-0 flex-wrap gap-1.5 px-3 pb-2">
         {isStash ? (
           <>
-            <button className={btn} onClick={() => void act("stash_apply", { index: stashIndex })}>Apply</button>
-            <button className={btn} onClick={() => void act("stash_pop", { index: stashIndex })}>Pop</button>
-            <button className={btn} onClick={() => void stashEditMsg()}>Edit message</button>
-            <button className={`${btn} hover:!border-git-deleted hover:!text-git-deleted`} onClick={() => void stashDrop()}><X size={13} /> Drop</button>
+            <button className={btn} onClick={() => void act("stash_apply", { index: stashIndex })}>{tx("Apply")}</button>
+            <button className={btn} onClick={() => void act("stash_pop", { index: stashIndex })}>{tx("Pop")}</button>
+            <button className={btn} onClick={() => void stashEditMsg()}>{tx("Edit message")}</button>
+            <button className={`${btn} hover:!border-git-deleted hover:!text-git-deleted`} onClick={() => void stashDrop()}><X size={13} /> {tx("Drop")}</button>
           </>
         ) : (
           <>
             <button className={btn} onClick={(e) => openMenu(e, [
-              ...(parents[0] ? [{ label: `Con su padre (${parents[0].slice(0, 7)})`, onClick: () => compare(parents[0], commit.sha) }] : []),
-              { label: "Con HEAD", onClick: () => compare(commit.sha, "HEAD") },
-            ])}><GitCompare size={13} /> Compare</button>
-            <button className={btn} onClick={() => void act("cherry_pick", { shas: [commit.sha] })}><Cherry size={13} /> Cherry-pick</button>
-            <button className={btn} onClick={() => void doRevert()}><Undo2 size={13} /> Revert</button>
+              ...(parents[0] ? [{ label: tx("Con su padre ({0})", parents[0].slice(0, 7)), onClick: () => compare(parents[0], commit.sha) }] : []),
+              { label: tx("Con HEAD"), onClick: () => compare(commit.sha, "HEAD") },
+            ])}><GitCompare size={13} /> {tx("Compare")}</button>
+            <button className={btn} onClick={() => void act("cherry_pick", { shas: [commit.sha] })}><Cherry size={13} /> {tx("Cherry-pick")}</button>
+            <button className={btn} onClick={() => void doRevert()}><Undo2 size={13} /> {tx("Revert")}</button>
           </>
         )}
       </div>
@@ -221,7 +222,7 @@ export default function CommitDetail() {
         <Pencil size={14} className="text-git-modified" /> {summary}
       </div>
       <div className="flex shrink-0 items-center gap-3 px-3 pb-2">
-        <button title={sortAz ? "Orden original" : "Ordenar A → Z"} onClick={() => setSortAz((v) => !v)}
+        <button title={sortAz ? tx("Orden original") : tx("Ordenar A → Z")} onClick={() => setSortAz((v) => !v)}
           className={`rounded p-1 hover:bg-elev ${sortAz ? "text-amber" : "text-gray-300"}`}><ArrowDownAZ size={20} /></button>
         <div className="mx-auto flex overflow-hidden rounded-md border border-line bg-app text-[14px]">
           {([["path", "Path"], ["tree", "Tree"]] as const).map(([v, l]) => (
@@ -231,7 +232,7 @@ export default function CommitDetail() {
         </div>
         <label className="flex cursor-pointer items-center gap-2 text-[14px] text-gray-200">
           <input type="checkbox" className="h-4 w-4 accent-amber" checked={allFiles} onChange={(e) => setAllFiles(e.target.checked)} />
-          View all files
+          {tx("View all files")}
         </label>
       </div>
 
@@ -244,7 +245,7 @@ export default function CommitDetail() {
           <div className="flex items-center gap-2 border-b border-line bg-panel px-3 py-2 text-sm">
             <span className="font-semibold text-amber">{commit.shortSha}</span>
             <span className="min-w-0 flex-1 truncate">{commit.subject}</span>
-            <span className="text-xs text-gray-500">{files.length} files</span>
+            <span className="text-xs text-gray-500">{files.length} {tx("files")}</span>
             <button onClick={() => setAllFiles(false)} className="text-gray-400 hover:text-amber"><X size={15} /></button>
           </div>
           <div className="flex min-h-0 flex-1">
@@ -253,7 +254,7 @@ export default function CommitDetail() {
               <FileList items={files} view={prefs.fileView} renderFile={renderFile} id="all" />
             </div>
             <div className="min-w-0 flex-1">
-              {diff ? <DiffViewer diff={diff} context="commit" rev={commit.sha} onClose={() => setAllFiles(false)} /> : <EmptyState art="diff" title="Elige un archivo" />}
+              {diff ? <DiffViewer diff={diff} context="commit" rev={commit.sha} onClose={() => setAllFiles(false)} /> : <EmptyState art="diff" title={tx("Elige un archivo")} />}
             </div>
           </div>
         </div>

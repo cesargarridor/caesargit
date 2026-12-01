@@ -10,6 +10,7 @@ import type { FlowStatus, LfsStatus, PullMode } from "../../types/git";
 import { ContextMenu, type CtxItem } from "./ContextMenu";
 import { UndoRedoButtons } from "./UndoRedoButtons";
 
+import { tx } from "../../lib/i18n";
 const st = () => useRepoStore.getState();
 
 export const SEARCH_EVENT = "caesargit:search";
@@ -32,11 +33,11 @@ export const gitActions = {
     if (force) {
       const hard = extra.forceMode === "force";
       const ok = await st().confirm({
-        title: hard ? "Force push (sin lease)" : "Force push",
+        title: hard ? tx("Force push (sin lease)") : tx("Force push"),
         message: hard
-          ? "Se ejecutará push --force y sobrescribirá el historial remoto sin comprobar cambios ajenos. ¿Continuar?"
-          : "Se ejecutará push --force-with-lease y puede reescribir el historial remoto. ¿Continuar?",
-        confirmLabel: "Force push", danger: true,
+          ? tx("Se ejecutará push --force y sobrescribirá el historial remoto sin comprobar cambios ajenos. ¿Continuar?")
+          : tx("Se ejecutará push --force-with-lease y puede reescribir el historial remoto. ¿Continuar?"),
+        confirmLabel: tx("Force push"), danger: true,
       });
       if (!ok) return;
     }
@@ -47,9 +48,9 @@ export const gitActions = {
   },
   createBranch: async (startPoint: string | null = null) => {
     const r = await st().ask({
-      title: startPoint ? `Nueva rama desde ${startPoint}` : "Nueva rama desde HEAD",
-      fields: [{ key: "name", label: "Nombre de la rama", placeholder: "feature/mi-rama" }],
-      confirmLabel: "Crear y cambiar",
+      title: startPoint ? tx("Nueva rama desde {0}", startPoint) : tx("Nueva rama desde HEAD"),
+      fields: [{ key: "name", label: tx("Nombre de la rama"), placeholder: "feature/mi-rama" }],
+      confirmLabel: tx("Crear y cambiar"),
     });
     if (r?.name?.trim()) await st().act("create_branch", { name: r.name.trim(), startPoint, checkout: true });
   },
@@ -57,9 +58,9 @@ export const gitActions = {
     st().act("stash_push", { message, untracked: opts.untracked ?? true, stagedOnly: opts.stagedOnly || undefined }),
   stashWithMessage: async () => {
     const r = await st().ask({
-      title: "Stash",
-      fields: [{ key: "message", label: "Mensaje (opcional)", optional: true }],
-      confirmLabel: "Guardar stash",
+      title: tx("Stash"),
+      fields: [{ key: "message", label: tx("Mensaje (opcional)"), optional: true }],
+      confirmLabel: tx("Guardar stash"),
     });
     if (r) await gitActions.stash(r.message?.trim() || null);
   },
@@ -90,7 +91,7 @@ function ToolBtn(props: {
       {props.menu && (
         <button
           className={`${base} h-[38px] w-4 rounded-r border-l border-line/50`} disabled={props.disabled}
-          aria-label={`${props.label} opciones`}
+          aria-label={tx("{0} opciones", props.label)}
           onClick={() => {
             const r = ref.current?.getBoundingClientRect();
             if (r && props.menu) setMenu({ x: r.left, y: r.bottom + 2, items: props.menu() });
@@ -130,7 +131,7 @@ function InlinePopover(props: { kind: PopKind; x: number; onClose: () => void })
     else if (props.kind === "tag") await st().act("create_tag", { name: n, target: null, message: annotated ? (extra.trim() || n) : null });
     else await gitActions.stash(n || null);
   };
-  const title = props.kind === "branch" ? "Nueva rama desde HEAD" : props.kind === "tag" ? "Nuevo tag en HEAD" : "Stash de los cambios";
+  const title = props.kind === "branch" ? tx("Nueva rama desde HEAD") : props.kind === "tag" ? tx("Nuevo tag en HEAD") : tx("Stash de los cambios");
   const ph = props.kind === "branch" ? "feature/mi-rama" : props.kind === "tag" ? "v1.0.0" : "Mensaje (opcional)";
   return (
     <div ref={box} style={{ left: Math.max(8, props.x) }}
@@ -142,22 +143,22 @@ function InlinePopover(props: { kind: PopKind; x: number; onClose: () => void })
         className="w-full rounded border border-line bg-app px-2 py-1.5 text-xs outline-none focus:border-amber" />
       {props.kind === "branch" && (
         <label className="mt-2 flex items-center gap-2 text-xs text-gray-300">
-          <input type="checkbox" checked={checkout} onChange={(e) => setCheckout(e.target.checked)} /> Checkout tras crear
+          <input type="checkbox" checked={checkout} onChange={(e) => setCheckout(e.target.checked)} /> {tx("Checkout tras crear")}
         </label>
       )}
       {props.kind === "tag" && (
         <>
           <label className="mt-2 flex items-center gap-2 text-xs text-gray-300">
-            <input type="checkbox" checked={annotated} onChange={(e) => setAnnotated(e.target.checked)} /> Tag anotado
+            <input type="checkbox" checked={annotated} onChange={(e) => setAnnotated(e.target.checked)} /> {tx("Tag anotado")}
           </label>
           {annotated && (
-            <input value={extra} placeholder="Mensaje del tag" onChange={(e) => setExtra(e.target.value)}
+            <input value={extra} placeholder={tx("Mensaje del tag")} onChange={(e) => setExtra(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") void submit(); }}
               className="mt-2 w-full rounded border border-line bg-app px-2 py-1.5 text-xs outline-none focus:border-amber" />
           )}
         </>
       )}
-      <div className="mt-2 text-right text-[12px] text-gray-500">Enter confirma · Esc cancela</div>
+      <div className="mt-2 text-right text-[12px] text-gray-500">{tx("Enter confirma · Esc cancela")}</div>
     </div>
   );
 }
@@ -170,9 +171,9 @@ export function DetachedBanner() {
     <div className="flex items-center gap-3 border-b border-git-modified/40 bg-git-modified/10 px-4 py-1.5 text-xs">
       <AlertTriangle size={13} className="text-git-modified" />
       <span className="text-gray-100">
-        HEAD desacoplado en <span className="font-mono">{tab.status.headSha?.slice(0, 7)}</span>: los commits nuevos no pertenecen a ninguna rama.
+        {tx("HEAD desacoplado en")} <span className="font-mono">{tab.status.headSha?.slice(0, 7)}</span>{tx(": los commits nuevos no pertenecen a ninguna rama.")}
       </span>
-      <button className="ml-auto rounded bg-amber px-2.5 py-1 font-semibold text-onacc hover:bg-amber-hover" onClick={() => setPop(true)}>Create branch</button>
+      <button className="ml-auto rounded bg-amber px-2.5 py-1 font-semibold text-onacc hover:bg-amber-hover" onClick={() => setPop(true)}>{tx("Create branch")}</button>
       {pop && <InlinePopover kind="branch" x={window.innerWidth - 330} onClose={() => setPop(false)} />}
     </div>
   );
@@ -218,40 +219,40 @@ export function ActionToolbar() {
     { label: label("ff"), checked: checked === "ff", onClick: () => run("ff") },
     { label: label("rebase"), checked: checked === "rebase", onClick: () => run("rebase") },
   ];
-  const modeName: Record<PullMode, string> = { merge: "Fast-forward si es posible", ff: "Solo fast-forward", rebase: "Rebase" };
+  const modeName: Record<PullMode, string> = { merge: tx("Fast-forward si es posible"), ff: tx("Solo fast-forward"), rebase: "Rebase" };
 
   const pullMenu = (): CtxItem[] => [
     ...modeItems((m) => `Pull: ${modeName[m]}`, (m) => void gitActions.pull(m), pullMode),
-    { label: "Pull con autostash (rebase)", onClick: () => void gitActions.pull("rebase", true) },
+    { label: tx("Pull con autostash (rebase)"), onClick: () => void gitActions.pull("rebase", true) },
     { sep: true },
-    { label: "Definir por defecto", children: modeItems((m) => modeName[m], (m) => st().setRepoPrefs({ pullMode: m }), pullMode) },
+    { label: tx("Definir por defecto"), children: modeItems((m) => modeName[m], (m) => st().setRepoPrefs({ pullMode: m }), pullMode) },
     { sep: true },
-    { label: "Fetch", onClick: () => void gitActions.fetch(false, false) },
-    { label: "Fetch All", hint: "⌘L", onClick: () => void gitActions.fetch(true, false) },
-    { label: "Fetch & Prune", onClick: () => void gitActions.fetch(true, true) },
+    { label: tx("Fetch"), onClick: () => void gitActions.fetch(false, false) },
+    { label: tx("Fetch All"), hint: "⌘L", onClick: () => void gitActions.fetch(true, false) },
+    { label: tx("Fetch & Prune"), onClick: () => void gitActions.fetch(true, true) },
   ];
   const pushMenu = (): CtxItem[] => [
-    { label: "Push", onClick: () => void gitActions.push(false) },
-    { label: "Push (--no-verify)", onClick: () => void gitActions.push(false, { noVerify: true }) },
-    { label: "Push tags", onClick: () => void gitActions.push(false, { tags: true }) },
+    { label: tx("Push"), onClick: () => void gitActions.push(false) },
+    { label: tx("Push (--no-verify)"), onClick: () => void gitActions.push(false, { noVerify: true }) },
+    { label: tx("Push tags"), onClick: () => void gitActions.push(false, { tags: true }) },
     { sep: true },
-    { label: "Force push (with lease)", danger: true, onClick: () => void gitActions.push(true) },
-    { label: "Force push (sin lease)", danger: true, onClick: () => void gitActions.push(true, { forceMode: "force" }) },
+    { label: tx("Force push (with lease)"), danger: true, onClick: () => void gitActions.push(true) },
+    { label: tx("Force push (sin lease)"), danger: true, onClick: () => void gitActions.push(true, { forceMode: "force" }) },
   ];
   const branchMenu = (): CtxItem[] => [
-    { label: "Crear tag aquí…", onClick: () => setPop({ kind: "tag", x: 330 }) },
+    { label: tx("Crear tag aquí…"), onClick: () => setPop({ kind: "tag", x: 330 }) },
     { sep: true },
-    { label: "Remotos…", onClick: () => st().setModal({ kind: "remotes" }) },
-    { label: "Submódulos…", onClick: () => st().setModal({ kind: "submodules" }) },
-    { label: "Worktrees…", onClick: () => st().setModal({ kind: "worktrees" }) },
-    { label: "Git LFS…", onClick: () => st().setModal({ kind: "lfs" }) },
-    { label: "Gitflow…", onClick: () => st().setModal({ kind: "gitflow" }) },
+    { label: tx("Remotos…"), onClick: () => st().setModal({ kind: "remotes" }) },
+    { label: tx("Submódulos…"), onClick: () => st().setModal({ kind: "submodules" }) },
+    { label: tx("Worktrees…"), onClick: () => st().setModal({ kind: "worktrees" }) },
+    { label: tx("Git LFS…"), onClick: () => st().setModal({ kind: "lfs" }) },
+    { label: tx("Gitflow…"), onClick: () => st().setModal({ kind: "gitflow" }) },
   ];
   const stashMenu = (): CtxItem[] => [
-    { label: "Stash rápido (incluye untracked)", onClick: () => void gitActions.stash(null) },
-    { label: "Stash sin untracked", onClick: () => void gitActions.stash(null, { untracked: false }) },
-    { label: "Stash solo lo staged", onClick: () => void gitActions.stash(null, { stagedOnly: true }) },
-    { label: "Stash con mensaje…", onClick: () => setPop({ kind: "stash", x: 520 }) },
+    { label: tx("Stash rápido (incluye untracked)"), onClick: () => void gitActions.stash(null) },
+    { label: tx("Stash sin untracked"), onClick: () => void gitActions.stash(null, { untracked: false }) },
+    { label: tx("Stash solo lo staged"), onClick: () => void gitActions.stash(null, { stagedOnly: true }) },
+    { label: tx("Stash con mensaje…"), onClick: () => setPop({ kind: "stash", x: 520 }) },
   ];
 
   const openSelector = (e: React.MouseEvent, kind: "repo" | "branch") => {
@@ -260,8 +261,8 @@ export function ActionToolbar() {
       ? [
         ...tabs.map((t) => ({ label: aliases[t.info.path] ?? t.info.name, checked: t.info.id === tab?.info.id, onClick: () => st().setActive(t.info.id) })),
         { sep: true },
-        { label: "Abrir repositorio…", hint: "⌘⇧O", onClick: () => void st().pickAndOpen() },
-        { label: "Nueva pestaña", hint: "⌘T", onClick: () => st().setNewTabOpen(true) },
+        { label: tx("Abrir repositorio…"), hint: "⌘⇧O", onClick: () => void st().pickAndOpen() },
+        { label: tx("Nueva pestaña"), hint: "⌘T", onClick: () => st().setNewTabOpen(true) },
       ]
       : (tab?.branches.filter((b) => !b.isRemote).map((b) => ({
         label: b.name, checked: b.isHead, onClick: () => { if (!b.isHead) void gitActions.checkout(b.name); },
@@ -272,61 +273,61 @@ export function ActionToolbar() {
   return (
     <>
       <div className="flex h-[var(--h-toolbar)] shrink-0 items-center gap-0.5 border-b border-line bg-panel px-2">
-        <button disabled={off} onClick={(e) => openSelector(e, "repo")} title="Cambiar de repositorio"
+        <button disabled={off} onClick={(e) => openSelector(e, "repo")} title={tx("Cambiar de repositorio")}
           className="flex h-8 max-w-[190px] items-center gap-1.5 rounded px-2 text-xs font-medium text-gray-100 hover:bg-elev disabled:opacity-40">
           <FolderGit2 size={15} className="shrink-0 text-gray-400" />
-          <span className="truncate">{tab ? (aliases[tab.info.path] ?? tab.info.name) : "Sin repositorio"}</span>
+          <span className="truncate">{tab ? (aliases[tab.info.path] ?? tab.info.name) : tx("Sin repositorio")}</span>
           <ChevronDown size={11} className="shrink-0 text-gray-500" />
         </button>
-        <button disabled={off} onClick={(e) => openSelector(e, "branch")} title="Cambiar de rama"
+        <button disabled={off} onClick={(e) => openSelector(e, "branch")} title={tx("Cambiar de rama")}
           className="flex h-8 max-w-[210px] items-center gap-1.5 rounded px-2 font-mono text-xs text-amber hover:bg-elev disabled:opacity-40">
           <GitBranch size={14} className="shrink-0" />
-          <span className="truncate">{status?.branch ?? (status?.detached ? "detached" : "—")}</span>
+          <span className="truncate">{status?.branch ?? (status?.detached ? tx("detached") : "—")}</span>
           <ChevronDown size={11} className="shrink-0 text-gray-500" />
         </button>
         <Divider />
         <UndoRedoButtons />
         <Divider />
         <ToolBtn
-          icon={<ArrowDown size={17} strokeWidth={1.75} />} label="Pull" disabled={off}
-          title={`Pull (${modeName[pullMode]})`} onMain={() => void gitActions.pull()} menu={pullMenu}
+          icon={<ArrowDown size={17} strokeWidth={1.75} />} label={tx("Pull")} disabled={off}
+          title={tx("Pull ({0})", modeName[pullMode])} onMain={() => void gitActions.pull()} menu={pullMenu}
           badge={status && status.behind > 0 ? <span className="font-mono text-[12px] text-sky-400">{status.behind}</span> : null}
         />
         <ToolBtn
-          icon={<ArrowUp size={17} strokeWidth={1.75} />} label="Push" disabled={off} onMain={() => void gitActions.push(false)} menu={pushMenu}
+          icon={<ArrowUp size={17} strokeWidth={1.75} />} label={tx("Push")} disabled={off} onMain={() => void gitActions.push(false)} menu={pushMenu}
           badge={status && status.ahead > 0 ? <span className="font-mono text-[12px] text-amber">{status.ahead}</span> : null}
         />
         <Divider />
-        <ToolBtn icon={<GitBranch size={17} strokeWidth={1.75} />} label="Branch" disabled={off} title="Crear rama (⌘B)"
+        <ToolBtn icon={<GitBranch size={17} strokeWidth={1.75} />} label={tx("Branch")} disabled={off} title={tx("Crear rama (⌘B)")}
           onMain={() => setPop({ kind: "branch", x: 330 })} menu={branchMenu} active={pop?.kind === "branch"} />
-        <ToolBtn icon={<Archive size={17} strokeWidth={1.75} />} label="Stash" disabled={off} title="Stash"
+        <ToolBtn icon={<Archive size={17} strokeWidth={1.75} />} label={tx("Stash")} disabled={off} title={tx("Stash")}
           onMain={() => setPop({ kind: "stash", x: 520 })} menu={stashMenu} active={pop?.kind === "stash"} />
-        <ToolBtn icon={<ArchiveRestore size={17} strokeWidth={1.75} />} label="Pop" title="Pop Stash" disabled={off || (tab?.stashes.length ?? 0) === 0}
+        <ToolBtn icon={<ArchiveRestore size={17} strokeWidth={1.75} />} label={tx("Pop")} title={tx("Pop Stash")} disabled={off || (tab?.stashes.length ?? 0) === 0}
           onMain={() => void gitActions.popStash()} />
         {lfs?.installed && (lfs.patterns.length > 0 || lfs.files.length > 0) && (
-          <ToolBtn icon={<HardDrive size={17} strokeWidth={1.75} />} label="LFS" title="Git LFS" onMain={() => st().setModal({ kind: "lfs" })} />
+          <ToolBtn icon={<HardDrive size={17} strokeWidth={1.75} />} label={tx("LFS")} title={tx("Git LFS")} onMain={() => st().setModal({ kind: "lfs" })} />
         )}
         {flow?.initialized && (
-          <ToolBtn icon={<Workflow size={17} strokeWidth={1.75} />} label="Gitflow" title="Gitflow" onMain={() => st().setModal({ kind: "gitflow" })} />
+          <ToolBtn icon={<Workflow size={17} strokeWidth={1.75} />} label={tx("Gitflow")} title={tx("Gitflow")} onMain={() => st().setModal({ kind: "gitflow" })} />
         )}
 
         <div className="ml-auto flex items-center gap-1.5">
           {status?.upstream && (
-            <span className="font-mono text-[13px] text-gray-400" title={`Upstream: ${status.upstream}`}>
+            <span className="font-mono text-[13px] text-gray-400" title={tx("Upstream: {0}", status.upstream)}>
               <span className={status.ahead ? "text-amber" : ""}>↑{status.ahead}</span>{" "}
               <span className={status.behind ? "text-sky-400" : ""}>↓{status.behind}</span>
             </span>
           )}
           {busy && <Loader2 size={14} className="animate-spin text-amber" />}
           <button className="rounded p-1.5 text-gray-400 hover:bg-elev disabled:opacity-40" disabled={off}
-            onClick={() => void refresh()} title="Refrescar"><RefreshCw size={14} /></button>
+            onClick={() => void refresh()} title={tx("Refrescar")}><RefreshCw size={14} /></button>
           <button
             className="flex h-8 items-center gap-2 rounded border border-line bg-app px-2.5 text-xs text-gray-400 hover:border-amber/50 disabled:opacity-40"
-            disabled={off} onClick={() => window.dispatchEvent(new CustomEvent(SEARCH_EVENT))} title="Buscar commits (⌘F)"
+            disabled={off} onClick={() => window.dispatchEvent(new CustomEvent(SEARCH_EVENT))} title={tx("Buscar commits (⌘F)")}
           >
-            <Search size={13} /> Buscar <kbd className="font-mono text-[12px] text-gray-500">⌘F</kbd>
+            <Search size={13} /> {tx("Buscar")} <kbd className="font-mono text-[12px] text-gray-500">⌘F</kbd>
           </button>
-          <button className="rounded p-1.5 text-gray-400 hover:bg-elev hover:text-amber" title="Preferencias"
+          <button className="rounded p-1.5 text-gray-400 hover:bg-elev hover:text-amber" title={tx("Preferencias")}
             onClick={() => st().setModal({ kind: "preferences" })}><Settings size={15} /></button>
         </div>
       </div>

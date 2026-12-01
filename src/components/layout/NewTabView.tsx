@@ -4,6 +4,7 @@ import { useRepoStore } from "../../store/useRepoStore";
 import { usePrefs } from "../../store/usePrefs";
 import logo from "../../assets/logo.png";
 
+import { tx } from "../../lib/i18n";
 const base = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
 
 /** Pantalla «New Tab»: Open / Clone / Init a la izquierda; favoritos y recientes con búsqueda a la derecha. */
@@ -30,7 +31,7 @@ export function NewTabView() {
         </span>
       </button>
       <button className="mr-2 rounded p-1 text-gray-500 hover:text-amber" onClick={() => toggleFavorite(p)}
-        title={favorites.includes(p) ? "Quitar de favoritos" : "Añadir a favoritos"}>
+        title={favorites.includes(p) ? tx("Quitar de favoritos") : tx("Añadir a favoritos")}>
         <Star size={14} className={favorites.includes(p) ? "fill-amber text-amber" : ""} />
       </button>
     </div>
@@ -41,17 +42,17 @@ export function NewTabView() {
       <div className="flex w-[260px] shrink-0 flex-col gap-1 border-r border-line bg-panel p-3">
         <div className="mb-3 flex items-center gap-2 px-1">
           <img src={logo} width={28} height={28} alt="" className="rounded-md" style={{ imageRendering: "pixelated" }} draggable={false} />
-          <span className="text-base font-bold tracking-tight text-gray-50">Caesar<span className="text-amber">Git</span></span>
+          <span className="text-base font-bold tracking-tight text-gray-50">{tx("Caesar")}<span className="text-amber">{tx("Git")}</span></span>
         </div>
         <button className={act} onClick={() => void pickAndOpen()}>
-          <FolderOpen size={18} className="text-amber" /> <span className="flex-1">Open</span>
+          <FolderOpen size={18} className="text-amber" /> <span className="flex-1">{tx("Open")}</span>
           <kbd className="font-mono text-[12px] text-gray-500">⌘⇧O</kbd>
         </button>
-        <button className={act} onClick={() => setModal({ kind: "clone" })}><GitFork size={18} className="text-amber" /> Clone</button>
-        <button className={act} onClick={() => setModal({ kind: "init" })}><PackagePlus size={18} className="text-amber" /> Init</button>
+        <button className={act} onClick={() => setModal({ kind: "clone" })}><GitFork size={18} className="text-amber" /> {tx("Clone")}</button>
+        <button className={act} onClick={() => setModal({ kind: "init" })}><PackagePlus size={18} className="text-amber" /> {tx("Init")}</button>
         {hasTabs && (
           <button className="mt-auto rounded-md px-3 py-2 text-left text-xs text-gray-400 hover:bg-elev" onClick={() => setNewTabOpen(false)}>
-            Volver al repositorio
+            {tx("Volver al repositorio")}
           </button>
         )}
       </div>
@@ -59,21 +60,21 @@ export function NewTabView() {
         <div className="mx-auto flex h-full w-full max-w-[720px] flex-col">
           <div className="mb-4 flex items-center gap-2 rounded-md border border-line bg-panel px-3 py-2 focus-within:border-amber">
             <Search size={14} className="text-gray-500" />
-            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar repositorios recientes y favoritos…"
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={tx("Buscar repositorios recientes y favoritos…")}
               className="w-full bg-transparent text-sm outline-none placeholder:text-gray-600" />
           </div>
           <div className="min-h-0 flex-1 space-y-5 overflow-y-auto pr-1">
             {favs.length > 0 && (
               <section>
-                <div className="mb-1.5 text-[12px] font-semibold uppercase tracking-wider text-gray-500">Favoritos</div>
+                <div className="mb-1.5 text-[12px] font-semibold uppercase tracking-wider text-gray-500">{tx("Favoritos")}</div>
                 <div className="space-y-0.5">{favs.map(row)}</div>
               </section>
             )}
             <section>
-              <div className="mb-1.5 text-[12px] font-semibold uppercase tracking-wider text-gray-500">Recientes</div>
+              <div className="mb-1.5 text-[12px] font-semibold uppercase tracking-wider text-gray-500">{tx("Recientes")}</div>
               {rec.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-line px-4 py-6 text-center text-xs text-gray-500">
-                  {q ? "Sin coincidencias." : "Aún no has abierto ningún repositorio. También puedes arrastrar una carpeta a la ventana."}
+                  {q ? tx("Sin coincidencias.") : tx("Aún no has abierto ningún repositorio. También puedes arrastrar una carpeta a la ventana.")}
                 </div>
               ) : <div className="space-y-0.5">{rec.map(row)}</div>}
             </section>

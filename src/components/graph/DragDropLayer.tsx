@@ -3,6 +3,7 @@ import { GitBranch, GitMerge, MoveRight, UploadCloud } from "lucide-react";
 import { useRepoStore } from "../../store/useRepoStore";
 import type { MergeMode } from "../../types/git";
 
+import { tx } from "../../lib/i18n";
 const st = () => useRepoStore.getState();
 
 export interface DragSource { name: string; kind: "local" | "remote"; remote?: string }
@@ -159,7 +160,7 @@ function DropPopover({ pop, onClose }: { pop: PopState; onClose: () => void }) {
   const rebase = async () => {
     const onto = target.kind === "local" ? target.name : target.kind === "remote" ? target.full : target.sha;
     if (src.kind === "local") { if (!(await checkoutIfNeeded(A))) return; }
-    else if (!(await st().confirm({ title: `Rebase de ${A}`, message: `Se aplicará rebase de la rama actual sobre ${onto}.`, confirmLabel: "Rebase" }))) return;
+    else if (!(await st().confirm({ title: tx("Rebase de {0}", A), message: tx("Se aplicará rebase de la rama actual sobre {0}.", onto), confirmLabel: tx("Rebase") }))) return;
     await st().act("rebase_onto", { name: onto });
   };
   const ff = async () => {
@@ -170,8 +171,8 @@ function DropPopover({ pop, onClose }: { pop: PopState; onClose: () => void }) {
     if (target.kind !== "remote") return;
     if (force) {
       const ok = await st().confirm({
-        title: "Force push", message: `Se ejecutará push --force-with-lease de ${A} a ${target.full}. Puede reescribir el historial remoto.`,
-        confirmLabel: "Force push", danger: true,
+        title: tx("Force push"), message: tx("Se ejecutará push --force-with-lease de {0} a {1}. Puede reescribir el historial remoto.", A, target.full),
+        confirmLabel: tx("Force push"), danger: true,
       });
       if (!ok) return;
     }
@@ -182,19 +183,19 @@ function DropPopover({ pop, onClose }: { pop: PopState; onClose: () => void }) {
   const opts: Opt[] = [];
   if (target.kind === "remote") {
     if (src.kind === "local") {
-      opts.push({ icon: <UploadCloud size={12} />, label: `Push ${A} to ${B}`, onClick: push(false) });
-      opts.push({ icon: <UploadCloud size={12} />, label: "Force push (with lease)", onClick: push(true), danger: true });
+      opts.push({ icon: <UploadCloud size={12} />, label: tx("Push {0} to {1}", A, B), onClick: push(false) });
+      opts.push({ icon: <UploadCloud size={12} />, label: tx("Force push (with lease)"), onClick: push(true), danger: true });
     }
-    opts.push({ icon: <MoveRight size={12} />, label: `Rebase ${A} onto ${B}`, onClick: rebase });
+    opts.push({ icon: <MoveRight size={12} />, label: tx("Rebase {0} onto {1}", A, B), onClick: rebase });
   } else {
     if (target.kind === "local") {
-      opts.push({ icon: <GitMerge size={12} />, label: `Merge ${A} into ${B}`, onClick: merge("default") });
-      opts.push({ icon: <GitMerge size={12} />, label: `Merge ${A} into ${B} (no fast-forward)`, onClick: merge("no-ff") });
-      opts.push({ icon: <GitMerge size={12} />, label: `Merge ${A} into ${B} (fast-forward only)`, onClick: merge("ff-only") });
-      opts.push({ icon: <GitMerge size={12} />, label: `Squash ${A} into ${B}`, onClick: merge("squash") });
+      opts.push({ icon: <GitMerge size={12} />, label: tx("Merge {0} into {1}", A, B), onClick: merge("default") });
+      opts.push({ icon: <GitMerge size={12} />, label: tx("Merge {0} into {1} (no fast-forward)", A, B), onClick: merge("no-ff") });
+      opts.push({ icon: <GitMerge size={12} />, label: tx("Merge {0} into {1} (fast-forward only)", A, B), onClick: merge("ff-only") });
+      opts.push({ icon: <GitMerge size={12} />, label: tx("Squash {0} into {1}", A, B), onClick: merge("squash") });
     }
-    opts.push({ icon: <MoveRight size={12} />, label: `Rebase ${A} onto ${B}`, onClick: rebase });
-    opts.push({ icon: <MoveRight size={12} />, label: `Fast-forward ${A} to ${B}`, onClick: ff, disabled: src.kind !== "local" });
+    opts.push({ icon: <MoveRight size={12} />, label: tx("Rebase {0} onto {1}", A, B), onClick: rebase });
+    opts.push({ icon: <MoveRight size={12} />, label: tx("Fast-forward {0} to {1}", A, B), onClick: ff, disabled: src.kind !== "local" });
   }
 
   return (

@@ -4,6 +4,7 @@ import { useRepoStore } from "../../store/useRepoStore";
 import { COMMIT_SHORTCUT_EVENT } from "../../hooks/useGitEvents";
 import type { FileChange } from "../../types/git";
 
+import { tx } from "../../lib/i18n";
 interface Props { staged: FileChange[]; unstaged: FileChange[]; conflictCount: number }
 interface Template { summary: string; description: string }
 
@@ -69,7 +70,7 @@ export default function CommitBox({ staged, unstaged, conflictCount }: Props) {
   const addCo = () => {
     const v = coInput.trim();
     if (!v) return;
-    if (!COAUTHOR_RE.test(v)) { toast("Formato: Nombre <correo@dominio>"); return; }
+    if (!COAUTHOR_RE.test(v)) { toast(tx("Formato: Nombre <correo@dominio>")); return; }
     if (!coAuthors.includes(v)) setCoAuthors([...coAuthors, v]);
     setCoInput("");
   };
@@ -109,9 +110,9 @@ export default function CommitBox({ staged, unstaged, conflictCount }: Props) {
 
   const doStash = async () => {
     const r = await ask({
-      title: "Stash", message: "Guarda los cambios sin commitear (incluye archivos sin seguimiento).",
-      fields: [{ key: "message", label: "Mensaje (opcional)", placeholder: summary.trim() || "WIP", optional: true, initial: summary.trim() }],
-      confirmLabel: "Stash",
+      title: tx("Stash"), message: tx("Guarda los cambios sin commitear (incluye archivos sin seguimiento)."),
+      fields: [{ key: "message", label: tx("Mensaje (opcional)"), placeholder: summary.trim() || "WIP", optional: true, initial: summary.trim() }],
+      confirmLabel: tx("Stash"),
     });
     if (!r) return;
     await act("stash_push", { message: r.message?.trim() || undefined, untracked: true });
@@ -159,7 +160,7 @@ export default function CommitBox({ staged, unstaged, conflictCount }: Props) {
           ref={sumRef}
           value={summary}
           onChange={(e) => setSummary(e.target.value)}
-          placeholder="Summary"
+          placeholder={tx("Summary")}
           className="w-full rounded border border-line bg-app px-2 py-1.5 pr-14 text-xs text-gray-100 outline-none focus:border-amber"
         />
         <span className={`pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 font-mono text-[12px] ${sumColor}`}>{sumLen}/72</span>
@@ -167,39 +168,39 @@ export default function CommitBox({ staged, unstaged, conflictCount }: Props) {
       <textarea
         value={desc}
         onChange={(e) => setDesc(e.target.value)}
-        placeholder="Description"
+        placeholder={tx("Description")}
         rows={3}
         className="w-full resize-none rounded border border-line bg-app px-2 py-1.5 text-xs text-gray-100 outline-none focus:border-amber"
       />
       {desc.split("\n").some((l) => l.length > 72) && (
-        <div className="text-[12px] text-amber">Hay líneas de más de 72 caracteres en la descripción.</div>
+        <div className="text-[12px] text-amber">{tx("Hay líneas de más de 72 caracteres en la descripción.")}</div>
       )}
       <div className="flex items-center gap-3">
         <label className="flex cursor-pointer items-center gap-2 text-xs text-gray-400">
           <input type="checkbox" className="accent-amber" checked={amend} onChange={(e) => void toggleAmend(e.target.checked)} />
-          <FileClock size={12} /> Amend
+          <FileClock size={12} /> {tx("Amend")}
         </label>
         {template && (
-          <button onClick={() => { setSummary(template.summary); setDesc(template.description); }} className="text-[13px] text-gray-400 hover:text-amber" title="Insertar la plantilla commit.template">
-            Plantilla
+          <button onClick={() => { setSummary(template.summary); setDesc(template.description); }} className="text-[13px] text-gray-400 hover:text-amber" title={tx("Insertar la plantilla commit.template")}>
+            {tx("Plantilla")}
           </button>
         )}
         <span className="flex-1" />
         <button onClick={() => setOpts((o) => !o)} className="flex items-center gap-1 text-[13px] text-gray-400 hover:text-amber">
-          {opts ? <ChevronDown size={11} /> : <ChevronRight size={11} />} Opciones
+          {opts ? <ChevronDown size={11} /> : <ChevronRight size={11} />} {tx("Opciones")}
           {(signoff || noVerify || sign || coAuthors.length > 0) && <span className="h-1.5 w-1.5 rounded-full bg-amber" />}
         </button>
       </div>
       {opts && (
         <div className="space-y-1.5 rounded border border-line bg-app p-2 text-xs text-gray-300">
           <div className="flex flex-wrap gap-x-4 gap-y-1">
-            <label className="flex cursor-pointer items-center gap-1.5"><input type="checkbox" className="accent-amber" checked={signoff} onChange={(e) => setSignoff(e.target.checked)} /> Sign-off</label>
-            <label className="flex cursor-pointer items-center gap-1.5" title="--no-verify: omite los hooks pre-commit y commit-msg"><input type="checkbox" className="accent-amber" checked={noVerify} onChange={(e) => setNoVerify(e.target.checked)} /> No-verify</label>
-            <label className="flex cursor-pointer items-center gap-1.5" title="Firma GPG/SSH (-S)"><input type="checkbox" className="accent-amber" checked={sign} onChange={(e) => setSign(e.target.checked)} /> Firmar</label>
+            <label className="flex cursor-pointer items-center gap-1.5"><input type="checkbox" className="accent-amber" checked={signoff} onChange={(e) => setSignoff(e.target.checked)} /> {tx("Sign-off")}</label>
+            <label className="flex cursor-pointer items-center gap-1.5" title={tx("--no-verify: omite los hooks pre-commit y commit-msg")}><input type="checkbox" className="accent-amber" checked={noVerify} onChange={(e) => setNoVerify(e.target.checked)} /> {tx("No-verify")}</label>
+            <label className="flex cursor-pointer items-center gap-1.5" title={tx("Firma GPG/SSH (-S)")}><input type="checkbox" className="accent-amber" checked={sign} onChange={(e) => setSign(e.target.checked)} /> {tx("Firmar")}</label>
           </div>
           <div className="flex gap-1">
             <input value={coInput} onChange={(e) => setCoInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCo(); } }}
-              placeholder="Co-authored-by: Nombre <correo>" className="min-w-0 flex-1 rounded border border-line bg-panel px-2 py-1 text-xs outline-none focus:border-amber" />
+              placeholder={tx("Co-authored-by: Nombre <correo>")} className="min-w-0 flex-1 rounded border border-line bg-panel px-2 py-1 text-xs outline-none focus:border-amber" />
             <button onClick={addCo} className="rounded border border-line px-1.5 text-gray-300 hover:border-amber hover:text-amber"><Plus size={12} /></button>
           </div>
           {coAuthors.length > 0 && (
@@ -218,25 +219,25 @@ export default function CommitBox({ staged, unstaged, conflictCount }: Props) {
         disabled={!canCommit}
         onClick={() => void doCommit()}
         className="w-full rounded bg-git-added py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-        title="⌘/Ctrl+Enter"
+        title={tx("⌘/Ctrl+Enter")}
       >
-        {amend ? "Amend commit" : `Commit changes to ${n} file${n === 1 ? "" : "s"}`}
+        {amend ? tx("Amend commit") : tx("Commit changes to {0} file{1}", n, n === 1 ? "" : "s")}
       </button>
       <div className="flex gap-2">
         <button
           disabled={!canStageAll}
           onClick={() => void doStageAllAndCommit()}
           className="flex-1 rounded border border-line py-1 text-xs text-gray-200 hover:border-amber hover:text-amber disabled:cursor-not-allowed disabled:opacity-40"
-          title="⌘/Ctrl+Shift+Enter"
+          title={tx("⌘/Ctrl+Shift+Enter")}
         >
-          Stage all and commit
+          {tx("Stage all and commit")}
         </button>
         <button
           disabled={busy || (staged.length + unstaged.length + conflictCount === 0)}
           onClick={() => void doStash()}
           className="flex items-center gap-1 rounded border border-line px-3 py-1 text-xs text-gray-200 hover:border-amber hover:text-amber disabled:cursor-not-allowed disabled:opacity-40"
         >
-          <Archive size={12} /> Stash
+          <Archive size={12} /> {tx("Stash")}
         </button>
       </div>
     </div>

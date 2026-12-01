@@ -7,6 +7,7 @@ import { useRepoStore } from "../../store/useRepoStore";
 import { Btn, Check, ErrorBox, Field, Modal, errMsg, inputCls } from "./ui";
 import type { GitProgress, ToolProps } from "./types";
 
+import { tx } from "../../lib/i18n";
 const nameFromUrl = (u: string) => {
   const m = u.trim().replace(/[/\\]+$/, "").replace(/\.git$/, "").split(/[/:\\]/).pop();
   return m ?? "";
@@ -33,7 +34,7 @@ export default function CloneModal({ onClose }: ToolProps) {
   }, []);
 
   const pick = async () => {
-    const p = await openDialog({ directory: true, multiple: false, title: "Carpeta de destino" });
+    const p = await openDialog({ directory: true, multiple: false, title: tx("Carpeta de destino") });
     if (typeof p === "string") setParent(p);
   };
   const sep = parent.includes("\\") && !parent.includes("/") ? "\\" : "/";
@@ -47,7 +48,7 @@ export default function CloneModal({ onClose }: ToolProps) {
         url: url.trim(), dest, depth: shallow ? 1 : null, recursive, branch: branch.trim() || null,
       });
       await useRepoStore.getState().openRepo(path);
-      useRepoStore.getState().toast("Repositorio clonado", "info");
+      useRepoStore.getState().toast(tx("Repositorio clonado"), "info");
       onClose?.();
     } catch (e) {
       setError(errMsg(e));
@@ -56,33 +57,33 @@ export default function CloneModal({ onClose }: ToolProps) {
   };
 
   return (
-    <Modal title="Clonar repositorio" icon={<Download size={15} />} onClose={busy ? undefined : onClose} width={540}
+    <Modal title={tx("Clonar repositorio")} icon={<Download size={15} />} onClose={busy ? undefined : onClose} width={540}
       footer={<>
-        <Btn onClick={onClose} disabled={busy}>Cancelar</Btn>
-        <Btn variant="primary" onClick={go} busy={busy} disabled={!valid}>Clonar</Btn>
+        <Btn onClick={onClose} disabled={busy}>{tx("Cancelar")}</Btn>
+        <Btn variant="primary" onClick={go} busy={busy} disabled={!valid}>{tx("Clonar")}</Btn>
       </>}>
-      <Field label="URL del repositorio">
-        <input autoFocus className={inputCls} placeholder="https://github.com/usuario/repo.git" value={url} disabled={busy}
+      <Field label={tx("URL del repositorio")}>
+        <input autoFocus className={inputCls} placeholder={tx("https://github.com/usuario/repo.git")} value={url} disabled={busy}
           onChange={(e) => { setUrl(e.target.value); if (!nameTouched) setName(nameFromUrl(e.target.value)); }} />
       </Field>
-      <Field label="Carpeta de destino">
+      <Field label={tx("Carpeta de destino")}>
         <div className="flex gap-2">
-          <input className={inputCls} value={parent} disabled={busy} placeholder="Elige una carpeta…" onChange={(e) => setParent(e.target.value)} />
-          <Btn onClick={pick} disabled={busy}><FolderOpen size={13} /> Examinar</Btn>
+          <input className={inputCls} value={parent} disabled={busy} placeholder={tx("Elige una carpeta…")} onChange={(e) => setParent(e.target.value)} />
+          <Btn onClick={pick} disabled={busy}><FolderOpen size={13} /> {tx("Examinar")}</Btn>
         </div>
       </Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Nombre de la carpeta">
+        <Field label={tx("Nombre de la carpeta")}>
           <input className={inputCls} value={name} disabled={busy} onChange={(e) => { setName(e.target.value); setNameTouched(true); }} />
         </Field>
-        <Field label="Rama (opcional)">
-          <input className={inputCls} value={branch} disabled={busy} placeholder="por defecto del remoto" onChange={(e) => setBranch(e.target.value)} />
+        <Field label={tx("Rama (opcional)")}>
+          <input className={inputCls} value={branch} disabled={busy} placeholder={tx("por defecto del remoto")} onChange={(e) => setBranch(e.target.value)} />
         </Field>
       </div>
       {dest && <div className="truncate font-mono text-[13px] text-gray-500">{dest}</div>}
       <div className="flex gap-6">
-        <Check checked={shallow} onChange={setShallow} disabled={busy}>Shallow (depth 1)</Check>
-        <Check checked={recursive} onChange={setRecursive} disabled={busy}>Con submódulos (recursive)</Check>
+        <Check checked={shallow} onChange={setShallow} disabled={busy}>{tx("Shallow (depth 1)")}</Check>
+        <Check checked={recursive} onChange={setRecursive} disabled={busy}>{tx("Con submódulos (recursive)")}</Check>
       </div>
       {busy && (
         <div className="space-y-1 animate-fade-in">
@@ -90,7 +91,7 @@ export default function CloneModal({ onClose }: ToolProps) {
             <div className="h-full bg-amber transition-all duration-300" style={{ width: `${Math.min(100, progress?.percent ?? 0)}%` }} />
           </div>
           <div className="flex justify-between text-[13px] text-gray-500">
-            <span className="truncate">{progress?.message ?? "Iniciando…"}</span>
+            <span className="truncate">{progress?.message ?? tx("Iniciando…")}</span>
             <span className="font-mono">{Math.round(progress?.percent ?? 0)}%</span>
           </div>
         </div>

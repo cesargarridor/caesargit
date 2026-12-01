@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRepoStore } from "../../store/useRepoStore";
 import { DiffSkeleton } from "../layout/Visuals";
 
+import { tx } from "../../lib/i18n";
 export interface ImageRevs { oldRev: string | null; newRev: string | null; oldPath?: string; newPath: string }
 interface Blob { base64: string; mime: string; size: number }
 type Mode = "side" | "swipe" | "onion";
@@ -35,14 +36,14 @@ export default function ImageDiff({ revs }: { revs: ImageRevs }) {
   const [dims, setDims] = useState<{ o?: string; n?: string }>({});
 
   if (o.loading || n.loading) return <DiffSkeleton />;
-  if (!o.blob && !n.blob) return <div className="p-4 text-xs text-gray-500">No se pudo cargar la imagen (¿binario demasiado grande?).</div>;
+  if (!o.blob && !n.blob) return <div className="p-4 text-xs text-gray-500">{tx("No se pudo cargar la imagen (¿binario demasiado grande?).")}</div>;
 
   const img = (b: Blob | null, side: "o" | "n", cls = "") =>
     b ? (
       <img src={src(b)} alt="" className={`max-h-full max-w-full object-contain ${cls}`}
         onLoad={(e) => setDims((d) => ({ ...d, [side]: `${e.currentTarget.naturalWidth}×${e.currentTarget.naturalHeight}` }))} />
     ) : (
-      <div className="flex h-full items-center justify-center text-xs text-gray-500">{side === "o" ? "Archivo nuevo" : "Archivo eliminado"}</div>
+      <div className="flex h-full items-center justify-center text-xs text-gray-500">{side === "o" ? tx("Archivo nuevo") : tx("Archivo eliminado")}</div>
     );
   const label = (t: string, b: Blob | null, d?: string) => (
     <div className="text-center text-[12px] text-gray-400">{t}{b ? ` · ${kb(b.size)}${d ? ` · ${d}` : ""}` : ""}</div>
@@ -58,7 +59,7 @@ export default function ImageDiff({ revs }: { revs: ImageRevs }) {
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-center gap-2 border-b border-line bg-panel px-2 py-1">
         <div className="flex overflow-hidden rounded border border-line">
-          {modeBtn("side", "Side-by-side")}{modeBtn("swipe", "Swipe")}{modeBtn("onion", "Onion skin")}
+          {modeBtn("side", "Side-by-side")}{modeBtn("swipe", "Swipe")}{modeBtn("onion", tx("Onion skin"))}
         </div>
         {mode === "swipe" && both && <input type="range" min={0} max={100} value={pos} onChange={(e) => setPos(+e.target.value)} className="accent-amber" />}
         {mode === "onion" && both && <input type="range" min={0} max={100} value={alpha} onChange={(e) => setAlpha(+e.target.value)} className="accent-amber" />}

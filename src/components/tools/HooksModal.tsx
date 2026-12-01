@@ -8,6 +8,7 @@ import { graphiteHighlight, graphiteTheme, langFor, useEditorDark } from "../ins
 import { Btn, Empty, ErrorBox, Modal, Select, Spinner, errMsg, rd, useLoad, useRepoPath } from "./ui";
 import type { HookInfo, HookTemplate, ToolProps } from "./types";
 
+import { tx } from "../../lib/i18n";
 function Editor({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const host = useRef<HTMLDivElement>(null);
   const dark = useEditorDark();
@@ -48,7 +49,7 @@ export default function HooksModal({ onClose }: ToolProps) {
   const dirty = content !== orig;
 
   const choose = async (h: HookInfo) => {
-    if (dirty && !(await useRepoStore.getState().confirm({ title: "Descartar cambios sin guardar", message: `Hay cambios sin guardar en ${sel}.`, confirmLabel: "Descartar", danger: true }))) return;
+    if (dirty && !(await useRepoStore.getState().confirm({ title: tx("Descartar cambios sin guardar"), message: tx("Hay cambios sin guardar en {0}.", sel ?? ""), confirmLabel: tx("Descartar"), danger: true }))) return;
     setSel(h.name); setErr(null); setLoadingHook(true);
     try {
       const c = h.exists || h.isSample ? await rd<string>("read_hook", { repoPath, name: h.name }) : "#!/bin/sh\n\n";
@@ -66,7 +67,7 @@ export default function HooksModal({ onClose }: ToolProps) {
   };
   const del = async () => {
     if (!sel) return;
-    if (!(await useRepoStore.getState().confirm({ title: `Borrar hook «${sel}»`, message: "El archivo se elimina de .git/hooks. No se puede deshacer.", confirmLabel: "Borrar", danger: true }))) return;
+    if (!(await useRepoStore.getState().confirm({ title: tx("Borrar hook «{0}»", sel), message: tx("El archivo se elimina de .git/hooks. No se puede deshacer."), confirmLabel: tx("Borrar"), danger: true }))) return;
     if ((await useRepoStore.getState().act("delete_hook", { name: sel })) !== undefined) { setSel(null); setContent(""); setOrig(""); list.reload(); }
   };
   const applyTpl = (name: string) => {
@@ -77,7 +78,7 @@ export default function HooksModal({ onClose }: ToolProps) {
   const forName = tpls.data?.filter((t) => t.name === sel) ?? [];
 
   return (
-    <Modal title="Git hooks" icon={<Anchor size={15} />} onClose={onClose} width={980}>
+    <Modal title={tx("Git hooks")} icon={<Anchor size={15} />} onClose={onClose} width={980}>
       {list.loading && !list.data && <Spinner />}
       {list.error && <ErrorBox>{list.error}</ErrorBox>}
       {list.data && (
@@ -88,26 +89,26 @@ export default function HooksModal({ onClose }: ToolProps) {
                 className={`flex cursor-pointer items-center gap-2 border-l-2 px-3 py-1.5 transition hover:bg-line/50 ${sel === h.name ? "border-amber bg-amber/10" : "border-transparent"}`}>
                 <span className={`h-2 w-2 shrink-0 rounded-full ${h.active ? "bg-git-added" : h.exists ? "bg-git-modified" : "bg-line"}`} />
                 <span className="min-w-0 flex-1 truncate">{h.name}</span>
-                {h.isSample && !h.exists && <span className="text-[11px] text-gray-500">sample</span>}
+                {h.isSample && !h.exists && <span className="text-[11px] text-gray-500">{tx("sample")}</span>}
                 {h.exists && (
-                  <input type="checkbox" className="accent-amber" checked={h.active} title={h.active ? "Desactivar" : "Activar"}
+                  <input type="checkbox" className="accent-amber" checked={h.active} title={h.active ? tx("Desactivar") : tx("Activar")}
                     onClick={(e) => e.stopPropagation()} onChange={() => void toggle(h)} />
                 )}
               </div>
             ))}
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-2">
-            {!sel && <Empty>Elige un hook para verlo o crearlo.</Empty>}
+            {!sel && <Empty>{tx("Elige un hook para verlo o crearlo.")}</Empty>}
             {sel && (
               <>
                 <div className="flex items-center gap-2">
                   <span className="font-semibold text-gray-100">{sel}</span>
-                  {info && <span className="text-[13px] text-gray-500">{info.active ? "activo" : info.disabled ? "desactivado" : info.isSample ? "ejemplo" : "sin crear"}</span>}
+                  {info && <span className="text-[13px] text-gray-500">{info.active ? tx("activo") : info.disabled ? tx("desactivado") : info.isSample ? tx("ejemplo") : tx("sin crear")}</span>}
                   <div className="ml-auto flex items-center gap-2">
                     {tpls.data && tpls.data.length > 0 && (
-                      <div className="w-44"><Select value={tpl} onChange={applyTpl} options={[{ value: "", label: "Plantilla…" }, ...tpls.data.map((t) => ({ value: t.name, label: t.title }))]} /></div>
+                      <div className="w-44"><Select value={tpl} onChange={applyTpl} options={[{ value: "", label: tx("Plantilla…") }, ...tpls.data.map((t) => ({ value: t.name, label: t.title }))]} /></div>
                     )}
-                    <Btn small variant="primary" onClick={saveHook} disabled={!dirty && !!info?.exists}><Save size={11} /> Guardar</Btn>
+                    <Btn small variant="primary" onClick={saveHook} disabled={!dirty && !!info?.exists}><Save size={11} /> {tx("Guardar")}</Btn>
                     {info?.exists && <Btn small onClick={del}><Trash2 size={12} className="text-git-deleted" /></Btn>}
                   </div>
                 </div>

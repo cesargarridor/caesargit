@@ -5,6 +5,7 @@ import { diffArgs, useDiffPrefs } from "../inspector/fileUtils";
 import { Empty, ErrorBox, Modal, Spinner, errMsg, rd, useLoad, useRepoPath } from "./ui";
 import type { DiffFile, ToolProps } from "./types";
 
+import { tx } from "../../lib/i18n";
 const STATUS_CLS: Record<string, string> = { A: "text-git-added", M: "text-git-modified", D: "text-git-deleted", R: "text-git-renamed" };
 
 export default function CompareView({ a, b, onClose }: ToolProps & { a: string; b: string }) {
@@ -35,15 +36,15 @@ export default function CompareView({ a, b, onClose }: ToolProps & { a: string; 
   const short = (s: string) => (/^[0-9a-f]{40}$/.test(s) ? s.slice(0, 7) : s);
 
   return (
-    <Modal title={`Comparar ${short(a)} … ${short(b)}`} icon={<GitCompare size={15} />} onClose={onClose} width={1180}>
+    <Modal title={tx("Comparar {0} … {1}", short(a), short(b))} icon={<GitCompare size={15} />} onClose={onClose} width={1180}>
       {files.loading && !files.data && <Spinner />}
       {files.error && <ErrorBox>{files.error}</ErrorBox>}
-      {files.data && list.length === 0 && <Empty>Sin diferencias entre ambas referencias.</Empty>}
+      {files.data && list.length === 0 && <Empty>{tx("Sin diferencias entre ambas referencias.")}</Empty>}
       {list.length > 0 && (
         <div className="flex h-[62vh] gap-3">
           <div className="w-72 shrink-0 overflow-auto rounded-md border border-line">
             <div className="sticky top-0 border-b border-line bg-panel px-3 py-1.5 text-[13px] text-gray-400">
-              {list.length} archivos · <span className="text-git-added">+{totals.add}</span> <span className="text-git-deleted">−{totals.del}</span>
+              {list.length} {tx("archivos ·")} <span className="text-git-added">+{totals.add}</span> <span className="text-git-deleted">−{totals.del}</span>
             </div>
             {list.map((f) => (
               <button key={f.path} onClick={() => setSel(f.path)} title={f.path}
@@ -58,7 +59,7 @@ export default function CompareView({ a, b, onClose }: ToolProps & { a: string; 
             {err && <ErrorBox>{err}</ErrorBox>}
             {loading && !diff && <Spinner />}
             {diff && (diff.binary
-              ? <Empty>Archivo binario: sin vista de diferencias.</Empty>
+              ? <Empty>{tx("Archivo binario: sin vista de diferencias.")}</Empty>
               : <DiffViewer diff={diff} context="commit" rev={b} revs={{ old: a, new: b }} />)}
           </div>
         </div>

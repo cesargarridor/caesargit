@@ -4,36 +4,37 @@ import { useRepoStore } from "../../store/useRepoStore";
 import { Btn, Empty, ErrorBox, Field, Modal, SectionTitle, Select, Spinner, inputCls, rd, useLoad, useRepoPath } from "./ui";
 import type { ConfigEntry, RemoteInfo, ToolProps } from "./types";
 
+import { tx } from "../../lib/i18n";
 type FieldDef =
   | { key: string; label: string; kind: "text"; placeholder?: string; hint?: string }
   | { key: string; label: string; kind: "select"; options: { value: string; label: string }[]; hint?: string };
 
-const inherit = { value: "", label: "Heredar (global)" };
-const bool = [inherit, { value: "true", label: "Sí" }, { value: "false", label: "No" }];
+const inherit = { value: "", label: tx("Heredar (global)") };
+const bool = [inherit, { value: "true", label: tx("Sí") }, { value: "false", label: tx("No") }];
 
 const GROUPS: { title: string; fields: FieldDef[] }[] = [
   {
-    title: "Identidad en este repositorio",
+    title: tx("Identidad en este repositorio"),
     fields: [
-      { key: "user.name", label: "Nombre", kind: "text", placeholder: "Tu nombre" },
-      { key: "user.email", label: "Correo", kind: "text", placeholder: "tu@correo.com" },
+      { key: "user.name", label: tx("Nombre"), kind: "text", placeholder: tx("Tu nombre") },
+      { key: "user.email", label: tx("Correo"), kind: "text", placeholder: "tu@correo.com" },
     ],
   },
   {
-    title: "Firma de commits",
+    title: tx("Firma de commits"),
     fields: [
-      { key: "commit.gpgsign", label: "Firmar commits", kind: "select", options: bool },
-      { key: "tag.gpgsign", label: "Firmar tags", kind: "select", options: bool },
-      { key: "gpg.format", label: "Formato de firma", kind: "select", options: [inherit, { value: "openpgp", label: "GPG (openpgp)" }, { value: "ssh", label: "SSH" }, { value: "x509", label: "x509" }] },
-      { key: "user.signingkey", label: "Clave de firma", kind: "text", placeholder: "ID de clave GPG o ruta a clave pública SSH" },
+      { key: "commit.gpgsign", label: tx("Firmar commits"), kind: "select", options: bool },
+      { key: "tag.gpgsign", label: tx("Firmar tags"), kind: "select", options: bool },
+      { key: "gpg.format", label: tx("Formato de firma"), kind: "select", options: [inherit, { value: "openpgp", label: tx("GPG (openpgp)") }, { value: "ssh", label: "SSH" }, { value: "x509", label: "x509" }] },
+      { key: "user.signingkey", label: tx("Clave de firma"), kind: "text", placeholder: tx("ID de clave GPG o ruta a clave pública SSH") },
     ],
   },
   {
-    title: "Comportamiento",
+    title: tx("Comportamiento"),
     fields: [
-      { key: "pull.rebase", label: "pull.rebase", kind: "select", options: [inherit, { value: "true", label: "Rebase" }, { value: "false", label: "Merge" }, { value: "merges", label: "Rebase conservando merges" }] },
-      { key: "core.autocrlf", label: "core.autocrlf", kind: "select", options: [inherit, { value: "true", label: "true (CRLF al extraer)" }, { value: "input", label: "input (LF al confirmar)" }, { value: "false", label: "false" }] },
-      { key: "commit.template", label: "Plantilla de commit", kind: "text", placeholder: "Ruta del archivo de plantilla", hint: "Precarga el resumen y la descripción en la caja de commit." },
+      { key: "pull.rebase", label: "pull.rebase", kind: "select", options: [inherit, { value: "true", label: tx("Rebase") }, { value: "false", label: tx("Merge") }, { value: "merges", label: tx("Rebase conservando merges") }] },
+      { key: "core.autocrlf", label: "core.autocrlf", kind: "select", options: [inherit, { value: "true", label: tx("true (CRLF al extraer)") }, { value: "input", label: tx("input (LF al confirmar)") }, { value: "false", label: "false" }] },
+      { key: "commit.template", label: tx("Plantilla de commit"), kind: "text", placeholder: tx("Ruta del archivo de plantilla"), hint: tx("Precarga el resumen y la descripción en la caja de commit.") },
     ],
   },
 ];
@@ -60,12 +61,12 @@ export default function RepoSettingsModal({ onClose }: ToolProps) {
     }
     setBusy(false);
     cfg.reload();
-    st.toast("Configuración del repositorio guardada", "info");
+    st.toast(tx("Configuración del repositorio guardada"), "info");
   };
 
   return (
-    <Modal title="Ajustes del repositorio" icon={<Settings2 size={15} />} onClose={onClose} width={640}
-      footer={<><Btn onClick={onClose}>Cerrar</Btn><Btn variant="primary" onClick={save} busy={busy} disabled={changed.length === 0}>Guardar{changed.length > 0 && ` (${changed.length})`}</Btn></>}>
+    <Modal title={tx("Ajustes del repositorio")} icon={<Settings2 size={15} />} onClose={onClose} width={640}
+      footer={<><Btn onClick={onClose}>{tx("Cerrar")}</Btn><Btn variant="primary" onClick={save} busy={busy} disabled={changed.length === 0}>{tx("Guardar")}{changed.length > 0 && ` (${changed.length})`}</Btn></>}>
       {cfg.loading && !cfg.data && <Spinner />}
       {cfg.error && <ErrorBox>{cfg.error}</ErrorBox>}
       {cfg.data && GROUPS.map((g) => (
@@ -87,8 +88,8 @@ export default function RepoSettingsModal({ onClose }: ToolProps) {
         </section>
       ))}
       <section className="space-y-2">
-        <SectionTitle>Remotos</SectionTitle>
-        {remotes.data?.length === 0 && <Empty>Sin remotos.</Empty>}
+        <SectionTitle>{tx("Remotos")}</SectionTitle>
+        {remotes.data?.length === 0 && <Empty>{tx("Sin remotos.")}</Empty>}
         {remotes.data?.map((r) => (
           <div key={r.name} className="flex items-center gap-3 rounded-md border border-line bg-panel px-3 py-1.5">
             <span className="w-20 shrink-0 font-semibold text-gray-100">{r.name}</span>

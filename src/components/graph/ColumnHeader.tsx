@@ -5,6 +5,7 @@ import { COLUMN_LABEL, COLUMN_MIN } from "../../store/useGraphPrefs";
 import { ContextMenu, type CtxItem } from "../layout/Sidebar";
 import { DEFAULT_COLUMNS } from "../../store/usePrefs";
 
+import { tx } from "../../lib/i18n";
 /** Estilo de celda compartido entre cabecera y filas (el mensaje absorbe el espacio sobrante). */
 export const colStyle = (c: GraphColumn): React.CSSProperties =>
   c.id === "message" ? { flex: `1 1 ${c.width}px`, minWidth: c.width } : { flex: `0 0 ${c.width}px`, width: c.width };
@@ -26,7 +27,7 @@ export function ColumnHeader({ columns, onChange }: Props) {
       label: `${c.visible ? "✓" : " "} ${COLUMN_LABEL[c.id]}`, disabled: c.id === "graph", onClick: () => toggle(c.id),
     })),
     { sep: true },
-    { label: "Restablecer columnas", onClick: () => onChange(DEFAULT_COLUMNS.map((c) => ({ ...c }))) },
+    { label: tx("Restablecer columnas"), onClick: () => onChange(DEFAULT_COLUMNS.map((c) => ({ ...c }))) },
   ];
 
   const startResize = (e: React.PointerEvent, col: GraphColumn) => {
@@ -96,7 +97,7 @@ export function ColumnHeader({ columns, onChange }: Props) {
       ))}
       <button
         className="sticky right-0 flex w-7 shrink-0 items-center justify-center bg-panel text-gray-500 hover:text-amber"
-        title="Columnas" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.left - 180, y: r.bottom }); }}
+        title={tx("Columnas")} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.left - 180, y: r.bottom }); }}
       >
         <Settings2 size={12} />
       </button>

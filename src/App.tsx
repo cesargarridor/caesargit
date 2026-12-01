@@ -26,6 +26,7 @@ import ThreeWayResolver from "./components/merge/ThreeWayResolver";
 import InteractiveRebaseModal from "./components/merge/InteractiveRebaseModal";
 import BisectBanner, { BISECT_CHANGED_EVENT } from "./components/tools/BisectBanner";
 
+import { tx } from "./lib/i18n";
 // Modales pesados: carga diferida
 const CloneModal = lazy(() => import("./components/tools/CloneModal"));
 const InitModal = lazy(() => import("./components/tools/InitModal"));
@@ -89,7 +90,7 @@ function DialogBody({ dialog }: { dialog: DialogState }) {
         {dialog.message && <p className="mb-4 whitespace-pre-line break-words text-xs leading-relaxed text-gray-400">{dialog.message}</p>}
         {dialog.fields.map(renderField)}
         <div className="mt-2 flex justify-end gap-2">
-          <button className="rounded-md px-3 py-1.5 text-xs text-gray-300 hover:bg-line" onClick={() => close(null)}>Cancelar</button>
+          <button className="rounded-md px-3 py-1.5 text-xs text-gray-300 hover:bg-line" onClick={() => close(null)}>{tx("Cancelar")}</button>
           <button autoFocus={dialog.fields.length === 0} disabled={!valid} onClick={submit}
             className={`rounded-md px-3 py-1.5 text-xs font-semibold text-onacc disabled:opacity-40 ${dialog.danger ? "bg-git-deleted" : "bg-amber hover:bg-amber-hover"}`}>
             {dialog.confirmLabel}
@@ -116,18 +117,18 @@ function TrustDialog() {
     <div className="fixed inset-0 z-[65] flex items-center justify-center bg-scrim/60 animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="trust-title">
       <div className="w-[480px] max-w-[94vw] rounded-lg border border-line bg-elev p-5 shadow-2xl animate-pop-in">
         <h2 id="trust-title" className="mb-1 flex items-center gap-2 text-sm font-semibold text-gray-100">
-          <AlertTriangle size={15} className="text-amber" /> ¿Confías en este repositorio?
+          <AlertTriangle size={15} className="text-amber" /> {tx("¿Confías en este repositorio?")}
         </h2>
         <p className="mb-3 text-xs leading-relaxed text-gray-400">
-          Abrir un repositorio puede ejecutar código de sus autores (hooks, filtros…). Continúa solo si es tuyo o de alguien de confianza.
+          {tx("Abrir un repositorio puede ejecutar código de sus autores (hooks, filtros…). Continúa solo si es tuyo o de alguien de confianza.")}
         </p>
         <div className="mb-4 max-h-40 overflow-auto whitespace-pre-line break-words rounded-md border border-line bg-app px-3 py-2 text-[12px] leading-relaxed text-gray-300">
           {ask.message}
         </div>
         <div className="flex flex-wrap justify-end gap-2">
-          <button autoFocus className={`${btn} text-gray-300 hover:bg-line`} onClick={() => answer("no")}>No</button>
-          <button className={`${btn} border border-line text-gray-100 hover:bg-line`} onClick={() => answer("once")}>Sí, solo esta vez</button>
-          <button className={`${btn} bg-amber text-onacc hover:bg-amber-hover`} onClick={() => answer("always")}>Sí, no volver a preguntar</button>
+          <button autoFocus className={`${btn} text-gray-300 hover:bg-line`} onClick={() => answer("no")}>{tx("No")}</button>
+          <button className={`${btn} border border-line text-gray-100 hover:bg-line`} onClick={() => answer("once")}>{tx("Sí, solo esta vez")}</button>
+          <button className={`${btn} bg-amber text-onacc hover:bg-amber-hover`} onClick={() => answer("always")}>{tx("Sí, no volver a preguntar")}</button>
         </div>
       </div>
     </div>
@@ -174,11 +175,11 @@ function OperationBanner() {
   return (
     <div className="flex items-center gap-3 border-b border-git-conflict/40 bg-git-conflict/10 px-4 py-2 text-xs">
       <AlertTriangle size={14} className="text-git-conflict" />
-      <span className="font-semibold text-gray-100">{OP_LABEL[op] ?? op} en curso</span>
+      <span className="font-semibold text-gray-100">{OP_LABEL[op] ?? op} {tx("en curso")}</span>
       {conflicts.length > 0 && (
         <span className="flex items-center gap-1 text-gray-300">
           <span className="animate-pulse-badge rounded-full bg-git-conflict px-1.5 py-px font-mono text-[12px] text-white">{conflicts.length}</span>
-          conflictos:
+          {tx("conflictos:")}
           {conflicts.slice(0, 4).map((f) => (
             <button key={f.path} className="rounded bg-elev px-1.5 py-0.5 font-mono text-[13px] hover:text-amber"
               onClick={() => setModal({ kind: "conflict", path: f.path })}>{f.path}</button>
@@ -187,10 +188,10 @@ function OperationBanner() {
         </span>
       )}
       <div className="ml-auto flex gap-2">
-        <button className="rounded-md border border-line px-3 py-1 hover:bg-elev" onClick={() => void run("op_abort")}>Abort</button>
+        <button className="rounded-md border border-line px-3 py-1 hover:bg-elev" onClick={() => void run("op_abort")}>{tx("Abort")}</button>
         <button className="rounded-md bg-amber px-3 py-1 font-semibold text-onacc hover:bg-amber-hover disabled:opacity-40"
-          disabled={conflicts.length > 0} title={conflicts.length ? "Resuelve los conflictos primero" : undefined}
-          onClick={() => void run("op_continue")}>Continue</button>
+          disabled={conflicts.length > 0} title={conflicts.length ? tx("Resuelve los conflictos primero") : undefined}
+          onClick={() => void run("op_continue")}>{tx("Continue")}</button>
       </div>
     </div>
   );
@@ -204,9 +205,9 @@ function BisectStarter({ onClose }: { onClose: () => void }) {
       const st = useRepoStore.getState();
       const head = st.activeTab()?.status?.headSha ?? "HEAD";
       const r = await st.ask({
-        title: "Iniciar bisect", message: "Indica un commit malo y uno bueno (SHA, rama o tag). Git irá proponiendo commits intermedios.",
-        fields: [{ key: "bad", label: "Commit malo", initial: head === "HEAD" ? "HEAD" : head.slice(0, 12) }, { key: "good", label: "Commit bueno" }],
-        confirmLabel: "Empezar",
+        title: tx("Iniciar bisect"), message: tx("Indica un commit malo y uno bueno (SHA, rama o tag). Git irá proponiendo commits intermedios."),
+        fields: [{ key: "bad", label: tx("Commit malo"), initial: head === "HEAD" ? "HEAD" : head.slice(0, 12) }, { key: "good", label: tx("Commit bueno") }],
+        confirmLabel: tx("Empezar"),
       });
       if (r && alive) {
         const res = await st.act("bisect_start", { bad: r.bad.trim(), good: r.good.trim() });
@@ -224,7 +225,7 @@ function Inspector() {
   const selection = useRepoStore((s) => s.selection);
   if (selection?.kind === "wip") return <WipPanel />;
   if (selection?.kind === "commit" || selection?.kind === "file") return <CommitDetail />;
-  return <div className="h-full bg-panel"><EmptyState art="select" title="Selecciona un commit" hint="Elige un commit del grafo o el nodo WIP para ver sus cambios." /></div>;
+  return <div className="h-full bg-panel"><EmptyState art="select" title={tx("Selecciona un commit")} hint={tx("Elige un commit del grafo o el nodo WIP para ver sus cambios.")} /></div>;
 }
 
 function Modals() {
@@ -259,16 +260,18 @@ function Modals() {
 
 export default function App() {
   useGitEvents();
+  // reabre las pestañas de la sesión anterior (al arrancar y tras actualizar la app)
+  useEffect(() => { void useRepoStore.getState().restoreSession(); }, []);
   // Aviso si el git instalado es anterior al mínimo recomendado (parches de seguridad al clonar; auditoría B-04) o no existe.
   useEffect(() => {
     const timer = window.setTimeout(() => {
       invoke<{ version: string; minimum: string; ok: boolean }>("check_git_version")
         .then((g) => {
           if (!g.ok) {
-            useRepoStore.getState().toast(`Tu git (${g.version || "versión desconocida"}) es anterior a la recomendada (${g.minimum}). Actualízalo: incluye correcciones de seguridad al clonar repositorios.`);
+            useRepoStore.getState().toast(tx("Tu git ({0}) es anterior a la recomendada ({1}). Actualízalo: incluye correcciones de seguridad al clonar repositorios.", g.version || "versión desconocida", g.minimum));
           }
         })
-        .catch(() => useRepoStore.getState().toast("No se encontró git en este equipo. CaesarGit necesita git instalado y en el PATH."));
+        .catch(() => useRepoStore.getState().toast(tx("No se encontró git en este equipo. CaesarGit necesita git instalado y en el PATH.")));
     }, 1500);
     return () => window.clearTimeout(timer);
   }, []);

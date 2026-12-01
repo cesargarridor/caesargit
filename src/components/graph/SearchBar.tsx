@@ -5,6 +5,7 @@ import { ChevronDown, ChevronUp, Filter, Search, X } from "lucide-react";
 import { useRepoStore } from "../../store/useRepoStore";
 import type { AuthorInfo, CommitNode, SearchScope } from "../../types/git";
 
+import { tx } from "../../lib/i18n";
 const st = () => useRepoStore.getState();
 export const SEARCH_EVENT = "caesargit:search";
 
@@ -27,13 +28,13 @@ export const useGraphSearch = create<SearchState>((set) => ({
 }));
 
 const SCOPES: { v: SearchScope; label: string }[] = [
-  { v: "all", label: "Todo" },
-  { v: "message", label: "Mensaje" },
-  { v: "author", label: "Autor" },
+  { v: "all", label: tx("Todo") },
+  { v: "message", label: tx("Mensaje") },
+  { v: "author", label: tx("Autor") },
   { v: "sha", label: "SHA" },
-  { v: "file", label: "Archivo (ruta)" },
-  { v: "pickaxeS", label: "Contenido (-S)" },
-  { v: "pickaxeG", label: "Contenido (-G regex)" },
+  { v: "file", label: tx("Archivo (ruta)") },
+  { v: "pickaxeS", label: tx("Contenido (-S)") },
+  { v: "pickaxeG", label: tx("Contenido (-G regex)") },
 ];
 
 /** Resalta las coincidencias de `query` en `text`. */
@@ -168,7 +169,7 @@ export function SearchBar() {
     <div className="absolute right-3 top-9 z-30 flex flex-wrap items-center gap-1.5 rounded-lg border border-line bg-elev p-1.5 shadow-pop animate-pop-in" onMouseDown={(e) => e.stopPropagation()}>
       <Search size={13} className="ml-1 text-gray-500" />
       <input
-        ref={inputRef} autoFocus value={s.query} placeholder="Buscar commits…"
+        ref={inputRef} autoFocus value={s.query} placeholder={tx("Buscar commits…")}
         onChange={(e) => s.set({ query: e.target.value })}
         onKeyDown={(e) => {
           if (e.key === "Escape") { e.preventDefault(); close(); }
@@ -179,33 +180,33 @@ export function SearchBar() {
       <select value={s.scope} onChange={(e) => s.set({ scope: e.target.value as SearchScope })} className="rounded border border-line bg-app px-1.5 py-1 text-xs text-gray-200 outline-none">
         {SCOPES.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}
       </select>
-      <input type="date" title="Desde" value={s.since} onChange={(e) => s.set({ since: e.target.value })} className="rounded border border-line bg-app px-1 py-0.5 text-xs text-gray-200 outline-none" />
-      <input type="date" title="Hasta (solo búsqueda)" value={s.until} onChange={(e) => s.set({ until: e.target.value })} className="rounded border border-line bg-app px-1 py-0.5 text-xs text-gray-200 outline-none" />
+      <input type="date" title={tx("Desde")} value={s.since} onChange={(e) => s.set({ since: e.target.value })} className="rounded border border-line bg-app px-1 py-0.5 text-xs text-gray-200 outline-none" />
+      <input type="date" title={tx("Hasta (solo búsqueda)")} value={s.until} onChange={(e) => s.set({ until: e.target.value })} className="rounded border border-line bg-app px-1 py-0.5 text-xs text-gray-200 outline-none" />
       <select
-        value={filterAuthor} title="Filtrar grafo por autor"
+        value={filterAuthor} title={tx("Filtrar grafo por autor")}
         onChange={(e) => st().setGraphFilter({ author: e.target.value })}
         className="max-w-[140px] rounded border border-line bg-app px-1.5 py-1 text-xs text-gray-200 outline-none"
       >
-        <option value="">Todos los autores</option>
+        <option value="">{tx("Todos los autores")}</option>
         {authors.map((a) => <option key={a.email + a.name} value={a.email}>{a.name} ({a.count})</option>)}
       </select>
       <span className="min-w-[44px] text-center font-mono text-[13px] text-gray-400">
         {s.searching ? "…" : n ? `${s.current + 1}/${n}` : s.query || s.since || s.until ? "0" : ""}
       </span>
-      <button className="rounded p-1 text-gray-400 hover:bg-line hover:text-amber disabled:opacity-40" disabled={!n} title="Anterior (Shift+Enter)" onClick={() => void goTo(s.current - 1, s.matches)}><ChevronUp size={14} /></button>
-      <button className="rounded p-1 text-gray-400 hover:bg-line hover:text-amber disabled:opacity-40" disabled={!n} title="Siguiente (Enter)" onClick={() => void goTo(s.current + 1, s.matches)}><ChevronDown size={14} /></button>
+      <button className="rounded p-1 text-gray-400 hover:bg-line hover:text-amber disabled:opacity-40" disabled={!n} title={tx("Anterior (Shift+Enter)")} onClick={() => void goTo(s.current - 1, s.matches)}><ChevronUp size={14} /></button>
+      <button className="rounded p-1 text-gray-400 hover:bg-line hover:text-amber disabled:opacity-40" disabled={!n} title={tx("Siguiente (Enter)")} onClick={() => void goTo(s.current + 1, s.matches)}><ChevronDown size={14} /></button>
       <button
         disabled={!filterable}
-        title={filterable ? "Filtrar el grafo con esta búsqueda" : "Este tipo de búsqueda no filtra el grafo"}
+        title={filterable ? tx("Filtrar el grafo con esta búsqueda") : tx("Este tipo de búsqueda no filtra el grafo")}
         className={`flex items-center gap-1 rounded px-1.5 py-1 text-[13px] disabled:opacity-40 ${s.filterOn && filterable ? "bg-amber text-onacc" : "text-gray-400 hover:bg-line hover:text-amber"}`}
         onClick={() => {
           if (s.filterOn) clearOwnFilter();
           s.set({ filterOn: !s.filterOn });
         }}
       >
-        <Filter size={12} /> Filtrar grafo
+        <Filter size={12} /> {tx("Filtrar grafo")}
       </button>
-      <button className="rounded p-1 text-gray-400 hover:bg-line hover:text-amber" title="Cerrar (Esc)" onClick={close}><X size={14} /></button>
+      <button className="rounded p-1 text-gray-400 hover:bg-line hover:text-amber" title={tx("Cerrar (Esc)")} onClick={close}><X size={14} /></button>
     </div>
   );
 }
