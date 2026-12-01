@@ -155,23 +155,25 @@ export default function CommitBox({ staged, unstaged, conflictCount }: Props) {
 
   return (
     <div className="shrink-0 space-y-2 border-t border-line bg-panel p-2">
-      <div className="relative">
-        <input
-          ref={sumRef}
-          value={summary}
-          onChange={(e) => setSummary(e.target.value)}
-          placeholder={tx("Summary")}
-          className="w-full rounded border border-line bg-app px-2 py-1.5 pr-14 text-xs text-gray-100 outline-none focus:border-amber"
+      <div className="rounded border border-line bg-app focus-within:border-amber">
+        <div className="relative">
+          <input
+            ref={sumRef}
+            value={summary}
+            onChange={(e) => setSummary(e.target.value)}
+            placeholder={tx("Summary")}
+            className="w-full bg-transparent px-3 pb-1 pr-14 pt-3 text-[17px] text-gray-100 outline-none placeholder:text-gray-500"
+          />
+          <span className={`pointer-events-none absolute right-3 top-3.5 font-mono text-[15px] ${sumColor}`}>{72 - sumLen}</span>
+        </div>
+        <textarea
+          value={desc}
+          onChange={(e) => setDesc(e.target.value)}
+          placeholder={tx("Description")}
+          rows={4}
+          className="block min-h-[96px] w-full resize-y bg-transparent px-3 pb-3 pt-1 text-[15px] text-gray-100 outline-none placeholder:text-gray-500"
         />
-        <span className={`pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 font-mono text-[12px] ${sumColor}`}>{sumLen}/72</span>
       </div>
-      <textarea
-        value={desc}
-        onChange={(e) => setDesc(e.target.value)}
-        placeholder={tx("Description")}
-        rows={3}
-        className="w-full resize-none rounded border border-line bg-app px-2 py-1.5 text-xs text-gray-100 outline-none focus:border-amber"
-      />
       {desc.split("\n").some((l) => l.length > 72) && (
         <div className="text-[12px] text-amber">{tx("Hay líneas de más de 72 caracteres en la descripción.")}</div>
       )}

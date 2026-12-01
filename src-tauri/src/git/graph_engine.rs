@@ -229,11 +229,9 @@ async fn stash_shas(repo: &Path) -> Vec<String> {
         .unwrap_or_default()
 }
 
-async fn cache_key(repo: &Path, f: &GraphFilter, stashes: &[String]) -> Result<String> {
+fn cache_key(head: &str, refs: &str, f: &GraphFilter, stashes: &[String]) -> String {
     // Clave de invalidación: todos los refs + HEAD + filtros + stashes.
-    let refs = executor::read(repo, &["for-each-ref", "--format=%(objectname) %(refname)"]).await?;
-    let head = executor::read(repo, &["rev-parse", "-q", "--verify", "HEAD"]).await.unwrap_or_default();
-    Ok(format!("{}\n{}\n{:?}\n{}", head.trim(), refs, f, stashes.join(",")))
+    format!("{}\n{}\n{:?}\n{}", head.trim(), refs, f, stashes.join(","))
 }
 
 /// Devuelve (commits tras ocultar los internos de stash, número de commits crudos leídos).
@@ -303,8 +301,16 @@ async fn log_slice(repo: &Path, skip: u32, count: u32, f: &GraphFilter, stashes:
 /// Página del grafo. Reutiliza el estado de carriles cacheado del cursor si existe;
 /// si no, recomputa desde 0 hasta cursor. `cursor`/`next_cursor` cuentan commits crudos de git.
 pub async fn get_graph(repo: &Path, cursor: u32, limit: u32, has_wip: bool, filter: &GraphFilter) -> Result<GraphPage> {
-    let stashes = if filter.include_stashes { stash_shas(repo).await } else { Vec::new() };
-    let key = cache_key(repo, filter, &stashes).await?;
+    // Lecturas independientes en paralelo (cada proceso git tarda ~150-200 ms en Windows).
+    let (stashes, refs, head) = Box::pin(async { tokio::join!(
+        async { if filter.include_stashes { stash_shas(repo).await } else { Vec::new() } },
+        executor::read(repo, &["for-each-ref", "--format=%(objectname) %(refname)"]),
+        executor::read(repo, &["rev-parse", "-q", "--verify", "HEAD"]),
+    ) }).await;
+    let refs = refs?;
+    // Repo sin commits: grafo vacío.
+    let Ok(head) = head else { return Ok(GraphPage { rows: vec![], next_cursor: None, total: Some(0) }) };
+    let key = cache_key(&head, &refs, filter, &stashes);
     let mut state = {
         let mut c = CACHE.lock().unwrap();
         let e = c.entry(repo.to_path_buf()).or_insert_with(|| Cache { key: key.clone(), states: HashMap::new() });
@@ -333,8 +339,7 @@ pub async fn get_graph(repo: &Path, cursor: u32, limit: u32, has_wip: bool, filt
             }
         }
     }
-    let head = executor::read(repo, &["rev-parse", "-q", "--verify", "HEAD"]).await.ok();
-    let mut page = make_page(rows, cursor, limit, head.as_deref().map(str::trim), has_wip);
+    let mut page = make_page(rows, cursor, limit, Some(head.trim()), has_wip);
     page.next_cursor = if n_raw >= limit && limit > 0 { Some(cursor + n_raw) } else { None };
     Ok(page)
 }
