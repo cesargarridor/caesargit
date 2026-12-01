@@ -1,7 +1,10 @@
 name: Release
 
 # Tag vX.Y.Z (lo crea scripts/release.mjs tras el merge a master) -> compila Windows y Linux aquí y publica en
-# GitHub Releases de este repo (público). Windows, Linux y macOS (universal: Apple Silicon + Intel) se compilan aquí.
+# GitHub Releases de este repo (público). macOS NO se compila aquí (sin firmar/notarizar Gatekeeper lo bloquea y los secretos
+# de Apple no están en GitHub): se compila en el Mac del dueño (scripts/mac-build.mjs). Si sus archivos (mac-platforms.json)
+# ya están subidos, el job "publish" los fusiona en latest.json; si no, publica Windows y Linux sin esperar y el Mac los añade
+# después con `node scripts/mac-build.mjs upload vX.Y.Z` (que fusiona él mismo en latest.json).
 on:
   push:
     tags: ["v*"]
@@ -65,8 +68,6 @@ jobs:
             args: ""
           - os: ubuntu-22.04
             args: "--bundles deb,appimage"
-          - os: macos-latest
-            args: "--target universal-apple-darwin"
     permissions:
       contents: write
     runs-on: ${{ matrix.os }}
@@ -90,8 +91,6 @@ jobs:
           cache: npm
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        with:
-          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
@@ -113,13 +112,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          # Firma/notarización de macOS (opcionales: si no existen los secretos, el .dmg sale sin firmar)
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
           releaseId: ${{ needs.prepare.outputs.id }}
           tagName: ${{ github.ref_name }}
@@ -130,7 +122,7 @@ jobs:
           includeUpdaterJson: true
           args: ${{ matrix.args }}
 
-  # La Release es borrador hasta que terminan Windows, Linux y macOS.
+  # La Release es borrador hasta que terminan Windows y Linux (los archivos de macOS, si ya están, se fusionan; si no, se añaden luego).
   publish:
     needs: [gate, release]
     if: needs.gate.outputs.go == 'true'
@@ -146,7 +138,25 @@ jobs:
         run: |
           tag="$TAG"
           repo="$REPO"
-          # latest.json lo ha ido completando tauri-action con las 3 plataformas (windows, linux, darwin)
+          # macOS: lo compila el dueño en su Mac (node scripts/mac-build.mjs). Si ya subió mac-platforms.json se fusiona en
+          # latest.json; si no, se publica Windows + Linux sin esperar (el Mac lo añadirá luego con `mac-build.mjs upload`).
+          if gh release view "$tag" --repo "$repo" --json assets --jq '.assets[].name' | grep -qx 'mac-platforms.json'; then
+            mkdir -p merge && cd merge
+            gh release download "$tag" --repo "$repo" --pattern latest.json --pattern mac-platforms.json
+            node -e '
+              const fs=require("fs");
+              const l=JSON.parse(fs.readFileSync("latest.json","utf8")), m=JSON.parse(fs.readFileSync("mac-platforms.json","utf8"));
+              if(!m.platforms||!m.platforms["darwin-aarch64"]||!m.platforms["darwin-x86_64"]) throw new Error("mac-platforms.json incompleto");
+              Object.assign(l.platforms, m.platforms);
+              fs.writeFileSync("latest.json", JSON.stringify(l,null,2));
+              console.log(Object.keys(l.platforms).join(", "));
+            '
+            gh release upload "$tag" latest.json --repo "$repo" --clobber
+            gh release delete-asset "$tag" mac-platforms.json --repo "$repo" --yes
+            cd ..
+          else
+            echo "::warning::Sin archivos de macOS: se publica Windows y Linux. Para macOS: node scripts/mac-build.mjs upload $tag"
+          fi
           mkdir -p assets
           gh release download "$tag" --repo "$repo" --dir assets
           (cd assets && find . -maxdepth 1 -type f ! -name 'latest.json' ! -name '*.sig' ! -name 'SHA256SUMS.txt' -printf '%P\n' | sort | xargs -r -d '\n' sha256sum > ../SHA256SUMS.txt)

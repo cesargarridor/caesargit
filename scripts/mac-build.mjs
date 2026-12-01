@@ -103,7 +103,24 @@ async function upload() {
   // mac-platforms.json va el último: es la señal que espera el workflow para publicar.
   const files = [F.dmg, F.tar, F.sig, F.plat].map((f) => join(out, f));
   for (const f of files) gh("release", "upload", tag, f, "--repo", PUBLIC_REPO, "--clobber");
-  console.log(`✔ Archivos de macOS subidos a ${tag}. El workflow publicará la Release al terminar Windows y Linux.`);
+  // Si la Release ya está publicada (el workflow no esperó al Mac), nadie fusionará mac-platforms.json: se hace aquí.
+  const draft = gh("api", `repos/${PUBLIC_REPO}/releases/${id}`, "--jq", ".draft") === "true";
+  if (!draft) {
+    const tmp = join(out, "merge");
+    rmSync(tmp, { recursive: true, force: true });
+    mkdirSync(tmp, { recursive: true });
+    gh("release", "download", tag, "--repo", PUBLIC_REPO, "--pattern", "latest.json", "--dir", tmp, "--clobber");
+    const latest = JSON.parse(readFileSync(join(tmp, "latest.json"), "utf8"));
+    const mac = JSON.parse(readFileSync(join(out, F.plat), "utf8"));
+    if (!mac.platforms?.["darwin-aarch64"] || !mac.platforms?.["darwin-x86_64"]) throw new Error("mac-platforms.json incompleto");
+    Object.assign(latest.platforms, mac.platforms);
+    writeFileSync(join(tmp, "latest.json"), JSON.stringify(latest, null, 2));
+    gh("release", "upload", tag, join(tmp, "latest.json"), "--repo", PUBLIC_REPO, "--clobber");
+    gh("release", "delete-asset", tag, F.plat, "--repo", PUBLIC_REPO, "--yes");
+    console.log(`✔ Archivos de macOS subidos y fusionados en latest.json de ${tag} (ya publicada).`);
+  } else {
+    console.log(`✔ Archivos de macOS subidos a ${tag}. El workflow los fusionará al publicar la Release.`);
+  }
 }
 
 try {
