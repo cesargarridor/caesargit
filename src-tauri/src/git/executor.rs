@@ -308,6 +308,11 @@ async fn run_inner(repo: &Path, args: &[&str], envs: &[(&str, &str)], stdin: Opt
     if read_only {
         cmd.env("GIT_OPTIONAL_LOCKS", "0");
     }
+    // Comandos que pueden ejecutar hooks: la traza de git permite avisar a la interfaz de qué hook corre (ver hook_events).
+    let track_hooks = !read_only && super::hook_events::command_runs_hooks(subcommand(args));
+    if track_hooks {
+        cmd.env("GIT_TRACE", "1");
+    }
     // Windows: sin esto cada invocación de git abre una ventana de consola. CREATE_NO_WINDOW
     // (0x08000000); los procesos hijos de git (sh, credential helpers, editores) heredan la consola oculta.
     #[cfg(windows)]
@@ -328,9 +333,19 @@ async fn run_inner(repo: &Path, args: &[&str], envs: &[(&str, &str)], stdin: Opt
     }
     let (so, se) = (child.stdout.take(), child.stderr.take());
     let limit = timeout_for(args);
+    let repo_name = repo.to_string_lossy().into_owned();
     let work = async {
-        let (o, e) = tokio::try_join!(read_capped(so, MAX_STDOUT), read_capped(se, MAX_STDERR))?;
+        let (o, e, mut tracker) = if track_hooks {
+            let (o, (e, t)) = tokio::try_join!(read_capped(so, MAX_STDOUT), super::hook_events::read_stderr(se, MAX_STDERR, &repo_name))?;
+            (o, e, Some(t))
+        } else {
+            let (o, e) = tokio::try_join!(read_capped(so, MAX_STDOUT), read_capped(se, MAX_STDERR))?;
+            (o, e, None)
+        };
         let st = child.wait().await?;
+        if let Some(t) = tracker.as_mut() {
+            t.finish(st.success());
+        }
         Ok::<_, std::io::Error>((o, e, st))
     };
     // Al agotarse el tiempo (o el límite de salida) se suelta `child` y `kill_on_drop` lo mata.

@@ -2260,6 +2260,8 @@ mod tests {
         sh(d, &["config", "user.name", "T"]);
         sh(d, &["config", "user.email", "t@x.com"]);
         let p = d.to_string_lossy().into_owned();
+        // el usuario ya aceptó este repo (solo esta vez): editar un hook desde la app no vuelve a preguntar
+        crate::security::repo_trust::trust_root(&std::fs::canonicalize(d).unwrap(), false).await.unwrap();
         write_hook(p.clone(), "pre-commit".into(), "#!/bin/sh\nexit 0\n".into()).await.unwrap();
         crate::security::repo_trust::forget_cache_for_tests(&std::fs::canonicalize(d).unwrap());
         assert!(list_hooks(p.clone()).await.is_ok(), "el hook que acaba de escribir el usuario no debe pedir confianza");
