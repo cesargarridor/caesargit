@@ -102,7 +102,8 @@ function FileRow({ f, staged, selected, active, depth, tree, onClick, onToggle, 
       <button
         onClick={(e) => { e.stopPropagation(); onToggle(); }}
         title={staged ? "Quitar del stage (U)" : "Añadir al stage (S)"}
-        className={`shrink-0 rounded border px-2.5 py-0.5 text-[13px] font-semibold ${staged
+        // Solo se ve al pasar el ratón por la fila (o al enfocarlo con el teclado): sin él la lista queda limpia.
+        className={`shrink-0 rounded border px-2.5 py-0.5 text-[13px] font-semibold opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 ${staged
           ? "border-git-modified/70 bg-git-modified/20 text-git-modified hover:bg-git-modified hover:text-onacc"
           : "border-git-added/70 bg-git-added/20 text-git-added hover:bg-git-added hover:text-white"}`}>
         {staged ? "Unstage File" : "Stage File"}

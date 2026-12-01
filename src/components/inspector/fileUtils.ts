@@ -57,17 +57,25 @@ interface DiffPrefs {
 }
 
 const KEY = "caesargit.diffprefs";
+/** Versión del formato guardado. v2: el diff muestra el ARCHIVO COMPLETO por defecto (antes, 3 líneas de contexto). */
+const PREFS_VERSION = 2;
 function load(): Partial<DiffPrefs> {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<DiffPrefs>; } catch { return {}; }
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<DiffPrefs> & { v?: number };
+    // El contexto que dejó guardada una versión anterior se descarta una vez: si no, seguiría viéndose solo lo cambiado.
+    if (s.v !== PREFS_VERSION) delete s.context;
+    delete s.v;
+    return s;
+  } catch { return {}; }
 }
 
 export const useDiffPrefs = create<DiffPrefs>((set, get) => ({
-  mode: "split", ignoreWhitespace: false, context: 3, wordDiff: false, fileView: "path",
+  mode: "split", ignoreWhitespace: false, context: "full", wordDiff: false, fileView: "path",
   ...load(),
   set: (p) => {
     set(p);
     const { mode, ignoreWhitespace, context, wordDiff, fileView } = get();
-    localStorage.setItem(KEY, JSON.stringify({ mode, ignoreWhitespace, context, wordDiff, fileView }));
+    localStorage.setItem(KEY, JSON.stringify({ v: PREFS_VERSION, mode, ignoreWhitespace, context, wordDiff, fileView }));
   },
 }));
 

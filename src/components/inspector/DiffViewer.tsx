@@ -3,15 +3,27 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Decoration, EditorView, GutterMarker, WidgetType, gutter, keymap, lineNumbers, type DecorationSet,
 } from "@codemirror/view";
-import { EditorState, RangeSetBuilder, StateEffect, StateField } from "@codemirror/state";
+import { EditorState, RangeSetBuilder, StateEffect, StateField, type Text as CMText } from "@codemirror/state";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
-import { MergeView, unifiedMergeView, goToNextChunk, goToPreviousChunk, getChunks } from "@codemirror/merge";
+import { Change, MergeView, unifiedMergeView, goToNextChunk, goToPreviousChunk, getChunks } from "@codemirror/merge";
 import { ChevronDown, ChevronUp, Columns2, Eye, Pencil, Rows2, Save, Text, X } from "lucide-react";
 import { useRepoStore } from "../../store/useRepoStore";
 import type { DiffFile, HunkAction } from "../../types/git";
 import { graphiteHighlight, graphiteTheme, langFor, useEditorDark } from "./cmTheme";
 import { useDiffPrefs, isImage, type ContextSize, type DiffMode } from "./fileUtils";
 import ImageDiff from "./ImageDiff";
+import ChangeMap, { type Mark } from "./ChangeMap";
+
+/** Marcas del mapa de cambios a partir de los «chunks» de CodeMirror (posiciones en el documento modificado). */
+function marksFromChunks(chunks: readonly { fromA: number; toA: number; fromB: number; toB: number }[], doc: CMText): Mark[] {
+  const total = Math.max(1, doc.lines);
+  return chunks.map((c) => {
+    const from = doc.lineAt(Math.min(c.fromB, doc.length)).number;
+    const to = c.toB > c.fromB ? doc.lineAt(Math.min(c.toB - 1, doc.length)).number : from;
+    const kind: Mark["kind"] = c.fromB === c.toB ? "del" : c.fromA === c.toA ? "add" : "mod";
+    return { top: (from - 1) / total, height: (to - from + 1) / total, kind };
+  });
+}
 
 // compatibilidad con importadores antiguos
 export { graphiteHighlight, graphiteTheme, langFor } from "./cmTheme";
@@ -151,7 +163,15 @@ export default function DiffViewer(props: Props) {
   const [svgText, setSvgText] = useState(false);
   const docGetter = useRef<(() => string) | null>(null);
   const [total, setTotal] = useState(diff.hunks.length);
+  const [marks, setMarks] = useState<Mark[]>([]);
   const host = useRef<HTMLDivElement>(null);
+  // El elemento que de verdad hace scroll (según el modo es el contenedor o el MergeView): el primero con desbordamiento.
+  const getScroller = useCallback((): HTMLElement | null => {
+    const h = host.current;
+    if (!h) return null;
+    const cands = [h, ...Array.from(h.querySelectorAll<HTMLElement>(".cm-mergeView, .cm-scroller"))];
+    return cands.find((e) => e.scrollHeight > e.clientHeight + 1) ?? h;
+  }, []);
   const viewRef = useRef<EditorView | null>(null);
   const mergeRef = useRef<MergeView | null>(null);
   const propsRef = useRef(props);
@@ -180,14 +200,33 @@ export default function DiffViewer(props: Props) {
     const mod: string[] = [];
     const origNums: string[] = [];
     const modNums: string[] = [];
+    // Diferencias EXACTAS (las de git) como rangos de caracteres en cada texto. Se las damos al editor en vez de dejar que
+    // las calcule: con el archivo completo (miles de líneas) su algoritmo se rinde y marca como cambiado todo lo que hay
+    // detrás de la primera diferencia.
+    const changes: Change[] = [];
+    let oOff = 0;
+    let mOff = 0;
+    let run: { fromA: number; toA: number; fromB: number; toB: number } | null = null;
+    const flush = () => { if (run) changes.push(new Change(run.fromA, run.toA, run.fromB, run.toB)); run = null; };
+    const advance = (kind: "ctx" | "add" | "del", text: string) => {
+      const len = text.length + 1; // +1: salto de línea
+      if (kind === "ctx") { flush(); oOff += len; mOff += len; return; }
+      if (!run) run = { fromA: oOff, toA: oOff, fromB: mOff, toB: mOff };
+      if (kind === "del") { oOff += len; run.toA = oOff; } else { mOff += len; run.toB = mOff; }
+    };
     diff.hunks.forEach((h, hi) => {
-      if (hi > 0) { orig.push("⋯"); mod.push("⋯"); origNums.push("⋯"); modNums.push("⋯"); }
+      if (hi > 0) { orig.push("⋯"); mod.push("⋯"); origNums.push("⋯"); modNums.push("⋯"); advance("ctx", "⋯"); }
       for (const l of h.lines) {
         if (l.kind !== "add") { orig.push(l.content); origNums.push(String(l.oldNo ?? "")); }
         if (l.kind !== "del") { mod.push(l.content); modNums.push(String(l.newNo ?? "")); }
+        advance(l.kind, l.content);
       }
     });
-    return { text: lines.join("\n"), refs, nums, starts, orig: orig.join("\n"), mod: mod.join("\n"), origNums, modNums };
+    flush();
+    const origText = orig.join("\n");
+    const modText = mod.join("\n");
+    const exact = changes.map((c) => new Change(Math.min(c.fromA, origText.length), Math.min(c.toA, origText.length), Math.min(c.fromB, modText.length), Math.min(c.toB, modText.length)));
+    return { text: lines.join("\n"), refs, nums, starts, orig: origText, mod: modText, origNums, modNums, exact };
   }, [diff]);
   hunkStarts.current = built.starts;
 
@@ -206,8 +245,11 @@ export default function DiffViewer(props: Props) {
     setSelCount(0);
     setCur(0);
     setTotal(diff.hunks.length);
+    setMarks([]);
     if (diff.binary || diff.hunks.length === 0) return;
     const base = [graphiteTheme(dark), graphiteHighlight, langFor(diff.path), EditorState.readOnly.of(true), EditorView.editable.of(false)];
+    // Con «Archivo completo» no se pliega nada: se ve todo el texto del archivo y el mapa lateral enseña dónde están los cambios.
+    const collapse = ctxSize === "full" ? undefined : { margin: 4, minSize: 8 };
 
     if (mode === "split") {
       const mv = new MergeView({
@@ -216,11 +258,16 @@ export default function DiffViewer(props: Props) {
         b: { doc: built.mod, extensions: [...base, lineNumbers({ formatNumber: (n) => built.modNums[n - 1] ?? String(n) })] },
         highlightChanges: true,
         gutter: true,
-        collapseUnchanged: { margin: 4, minSize: 8 },
+        collapseUnchanged: collapse,
+        diffConfig: { override: () => built.exact },
       });
       mergeRef.current = mv;
-      setTotal(getChunks(mv.b.state)?.chunks.length ?? 0);
-      return () => { mv.destroy(); mergeRef.current = null; };
+      const chunks = getChunks(mv.b.state)?.chunks ?? [];
+      setTotal(chunks.length);
+      setMarks(marksFromChunks(chunks, mv.b.state.doc));
+      // al abrir, se coloca el primer cambio a la vista (el archivo completo empieza arriba del todo)
+      const raf = requestAnimationFrame(() => { if (ctxSize === "full" && chunks.length > 0) { goToNextChunk(mv.b); setCur(0); } });
+      return () => { cancelAnimationFrame(raf); mv.destroy(); mergeRef.current = null; };
     }
 
     if (mode === "inline") {
@@ -230,13 +277,16 @@ export default function DiffViewer(props: Props) {
           doc: built.mod,
           extensions: [
             ...base, lineNumbers({ formatNumber: (n) => built.modNums[n - 1] ?? String(n) }),
-            unifiedMergeView({ original: built.orig, mergeControls: false, highlightChanges: true, gutter: true, collapseUnchanged: { margin: 4, minSize: 8 } }),
+            unifiedMergeView({ original: built.orig, mergeControls: false, highlightChanges: true, gutter: true, collapseUnchanged: collapse, diffConfig: { override: () => built.exact } }),
           ],
         }),
       });
       viewRef.current = v;
-      setTotal(getChunks(v.state)?.chunks.length ?? 0);
-      return () => { v.destroy(); viewRef.current = null; };
+      const chunks = getChunks(v.state)?.chunks ?? [];
+      setTotal(chunks.length);
+      setMarks(marksFromChunks(chunks, v.state.doc));
+      const raf = requestAnimationFrame(() => { if (ctxSize === "full" && chunks.length > 0) v.dispatch({ effects: EditorView.scrollIntoView(chunks[0].fromB, { y: "start", yMargin: 80 }) }); });
+      return () => { cancelAnimationFrame(raf); v.destroy(); viewRef.current = null; };
     }
 
     const decos = (state: EditorState): DecorationSet => {
@@ -319,8 +369,28 @@ export default function DiffViewer(props: Props) {
       }),
     });
     viewRef.current = view;
-    return () => { view.destroy(); viewRef.current = null; };
-  }, [diff, mode, built, context, editable, wordDiff, dark, body, showImage]);
+    // mapa de cambios: tramos seguidos de líneas añadidas / borradas, en su posición dentro del texto completo
+    const nLines = Math.max(1, built.refs.length);
+    const runs: Mark[] = [];
+    let first = -1;
+    let open: { start: number; kind: "add" | "del" } | null = null;
+    const close = (end: number) => {
+      if (open) runs.push({ top: open.start / nLines, height: (end - open.start) / nLines, kind: open.kind });
+      open = null;
+    };
+    built.refs.forEach((r, n) => {
+      const k = r.idx < 0 ? null : diff.hunks[r.hunk].lines[r.idx].kind;
+      const kind = k === "add" ? "add" : k === "del" ? "del" : null;
+      if (!kind || (open && open.kind !== kind)) close(n);
+      if (kind && !open) { open = { start: n, kind }; if (first < 0) first = n; }
+    });
+    close(built.refs.length);
+    setMarks(runs);
+    const raf = requestAnimationFrame(() => {
+      if (ctxSize === "full" && first > 0) view.dispatch({ effects: EditorView.scrollIntoView(view.state.doc.line(first + 1).from, { y: "start", yMargin: 80 }) });
+    });
+    return () => { cancelAnimationFrame(raf); view.destroy(); viewRef.current = null; };
+  }, [diff, mode, built, context, editable, wordDiff, dark, body, showImage, ctxSize]);
 
   const jump = (dir: 1 | -1) => {
     if (mode === "split" || mode === "inline") {
@@ -473,7 +543,10 @@ export default function DiffViewer(props: Props) {
       ) : diff.hunks.length === 0 ? (
         <EmptyState art="diff" title="Sin cambios que mostrar" />
       ) : (
-        <div ref={host} className="min-h-0 flex-1 overflow-auto" />
+        <div className="flex min-h-0 flex-1">
+          <div ref={host} className="min-h-0 min-w-0 flex-1 overflow-auto" />
+          <ChangeMap marks={marks} getScroller={getScroller} />
+        </div>
       )}
     </div>
   );
