@@ -71,7 +71,7 @@ export function CommandPalette() {
       act("refresh", "Refrescar", () => void s.refresh());
       act("close", "Cerrar pestaña", () => void s.closeTab(tab.info.id), "⌘W");
       for (const b of tab.branches.filter((x) => !x.isRemote))
-        out.push({ id: "b:" + b.name, group: "Ramas", label: b.name, hint: b.isHead ? "HEAD" : "checkout",
+        out.push({ id: "b:" + b.name, group: "Ramas", label: b.name, hint: b.isHead ? "rama actual" : "checkout",
           icon: <GitBranch size={13} />, run: () => void gitActions.checkout(b.name) });
       for (const b of tab.branches.filter((x) => x.isRemote && !x.name.endsWith("/HEAD")))
         out.push({ id: "r:" + b.name, group: "Ramas", label: b.name, hint: "checkout tracking",

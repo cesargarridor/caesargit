@@ -75,16 +75,18 @@ function Section(props: {
 }) {
   const [open, setOpen] = useState(props.defaultOpen ?? true);
   const isOpen = open || !!props.forceOpen;
+  // Como en GitKraken: las secciones abiertas van arriba (con su propio scroll si no caben), el espacio sobrante queda
+  // en medio y las plegadas se «bajan» al fondo del panel. Se hace con `order` de flexbox: no cambia el orden del código.
   return (
-    <div>
+    <div className={`flex flex-col ${isOpen ? "min-h-0 shrink" : "shrink-0"}`} style={{ order: isOpen ? 0 : 2 }}>
       <button
-        className="flex h-9 w-full items-center gap-2 border-y border-line bg-elev/70 px-3 text-[13px] font-bold uppercase tracking-wide text-gray-100 hover:bg-elev"
+        className="flex h-9 w-full shrink-0 items-center gap-2 border-t border-line/70 px-3 text-[12px] font-bold uppercase tracking-wider text-gray-200 hover:bg-elev/50"
         onClick={() => setOpen(!isOpen)} onContextMenu={(e) => { e.stopPropagation(); props.onMenu(e); }}>
         {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-        <span className="text-amber">{props.icon}</span>{props.title}
-        <span className="ml-auto rounded-full bg-amber/20 px-2 font-mono text-[12px] font-semibold text-amber">{props.count}</span>
+        <span className="text-gray-400">{props.icon}</span>{props.title}
+        <span className="ml-auto font-mono text-[12px] font-semibold text-amber">{props.count}</span>
       </button>
-      {isOpen && <div className="pb-1">{props.children}</div>}
+      {isOpen && <div className="min-h-0 overflow-y-auto pb-4 pt-1" style={{ minHeight: 76 }}>{props.children}</div>}
     </div>
   );
 }
@@ -469,7 +471,9 @@ export function Sidebar() {
           <MoreHorizontal size={14} />
         </button>
       </div>
-      <div className="flex-1 overflow-y-auto" onContextMenu={(e) => open(e, sectionMenu())}>
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pt-1" onContextMenu={(e) => open(e, sectionMenu())}>
+        {/* hueco flexible entre las secciones abiertas (order 0) y las plegadas (order 2) */}
+        <div className="min-h-2 flex-1" style={{ order: 1 }} />
         {showSec("pinned") && pinnedBranches.length > 0 && (
           <Section title="Pinned" count={pinnedBranches.length} icon={<Pin size={16} />} onMenu={(e) => open(e, sectionMenu())}>
             {pinnedBranches.map((b) => (b.isRemote ? remoteRow(b, b.remote ?? b.name.split("/")[0], 0, b.name) : localRow(b, 0)))}
@@ -508,21 +512,6 @@ export function Sidebar() {
             })}
           </Section>
         )}
-        {showSec("tags") && (
-          <Section title="Tags" count={tags.length} icon={<TagIcon size={16} />} defaultOpen={false} forceOpen={!!q}
-            onMenu={(e) => open(e, sectionMenu([
-              { label: "Push all tags", onClick: () => void st().act("push_all_tags", { remote: firstRemote }) },
-              { label: "Hide all in graph", onClick: () => st().hideRefs(t.tags.map((x) => x.name), true) },
-              { label: "Show all in graph", onClick: () => st().hideRefs(t.tags.map((x) => x.name), false) },
-            ]))}>
-            {tags.map((x) => (
-              <Row key={x.name} dim={hiddenRefs.includes(x.name)} title={x.message ?? x.name}
-                icon={<TagIcon size={12} className="shrink-0 text-amber/70" />} label={x.name}
-                actions={<IconBtn title={hiddenRefs.includes(x.name) ? "Mostrar" : "Ocultar"} onClick={() => st().toggleHidden(x.name)}>{hiddenRefs.includes(x.name) ? <EyeOff size={11} /> : <Eye size={11} />}</IconBtn>}
-                onClick={() => select(x.sha)} onContextMenu={(e) => open(e, tagMenu(x))} />
-            ))}
-          </Section>
-        )}
         {showSec("stashes") && (
           <Section title="Stashes" count={stashes.length} icon={<Archive size={16} />} defaultOpen={false} forceOpen={!!q}
             onMenu={(e) => open(e, sectionMenu([
@@ -558,6 +547,21 @@ export function Sidebar() {
                 right={w.isMain ? <span className="text-[11px] uppercase text-gray-500">main</span> : w.prunable ? <span className="text-[11px] uppercase text-git-deleted">prunable</span> : undefined}
                 onDoubleClick={() => { if (!w.isMain) void st().openRepo(w.path); }}
                 onContextMenu={(e) => open(e, wtMenu(w))} />
+            ))}
+          </Section>
+        )}
+        {showSec("tags") && (
+          <Section title="Tags" count={tags.length} icon={<TagIcon size={16} />} defaultOpen={false} forceOpen={!!q}
+            onMenu={(e) => open(e, sectionMenu([
+              { label: "Push all tags", onClick: () => void st().act("push_all_tags", { remote: firstRemote }) },
+              { label: "Hide all in graph", onClick: () => st().hideRefs(t.tags.map((x) => x.name), true) },
+              { label: "Show all in graph", onClick: () => st().hideRefs(t.tags.map((x) => x.name), false) },
+            ]))}>
+            {tags.map((x) => (
+              <Row key={x.name} dim={hiddenRefs.includes(x.name)} title={x.message ?? x.name}
+                icon={<TagIcon size={12} className="shrink-0 text-amber/70" />} label={x.name}
+                actions={<IconBtn title={hiddenRefs.includes(x.name) ? "Mostrar" : "Ocultar"} onClick={() => st().toggleHidden(x.name)}>{hiddenRefs.includes(x.name) ? <EyeOff size={11} /> : <Eye size={11} />}</IconBtn>}
+                onClick={() => select(x.sha)} onContextMenu={(e) => open(e, tagMenu(x))} />
             ))}
           </Section>
         )}

@@ -20,7 +20,8 @@ const UpdatePrompt: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (!available && !installing) return null;
+  // Mientras se instala, toda la pantalla es la de UpdateOverlay (cobaya + progreso): este aviso solo pregunta y muestra errores.
+  if (!available || installing) return null;
 
   return (
     <div className="fixed bottom-4 right-4 z-50 w-80 rounded-lg border border-line bg-elev p-3 shadow-glow animate-[fadeIn_.25s_ease-out]">

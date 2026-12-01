@@ -1344,13 +1344,9 @@ pub async fn get_activity_log(limit: Option<u32>) -> Result<Vec<ActivityEntry>> 
 /// Versión de git instalada y si cumple la mínima recomendada (auditoría B-04).
 #[tauri::command]
 pub async fn check_git_version() -> Result<GitVersionInfo> {
-    let o = tokio::process::Command::new("git")
-        .arg("--version")
-        .kill_on_drop(true)
-        .output()
-        .await
-        .map_err(|e| AppError::io(format!("no se pudo ejecutar git: {e}")))?;
-    let text = String::from_utf8_lossy(&o.stdout).trim().to_string();
+    // Por `executor`: en Windows un proceso de consola lanzado sin CREATE_NO_WINDOW abre una ventana de terminal
+    // (con Windows Terminal como terminal por defecto, una ventana nueva a los pocos segundos de abrir la app).
+    let text = executor::git_version_output().await?;
     let min = executor::MIN_GIT_VERSION;
     let minimum = format!("{}.{}.{}", min.0, min.1, min.2);
     let parsed = executor::parse_git_version(&text);

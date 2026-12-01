@@ -19,6 +19,7 @@ import WipPanel from "./components/inspector/WipPanel";
 import CommitDetail from "./components/inspector/CommitDetail";
 import BlameModal from "./components/inspector/BlameModal";
 import UpdatePrompt from "./components/layout/UpdatePrompt";
+import UpdateOverlay from "./components/layout/UpdateOverlay";
 import { EmptyState } from "./components/layout/Visuals";
 import ThreeWayResolver from "./components/merge/ThreeWayResolver";
 import InteractiveRebaseModal from "./components/merge/InteractiveRebaseModal";
@@ -300,6 +301,7 @@ export default function App() {
       <UpdatePrompt />
       <DialogHost />
       <Toasts />
+      <UpdateOverlay />
     </div>
   );
 }
