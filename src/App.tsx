@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { invoke } from "@tauri-apps/api/core";
 import { AlertTriangle, X } from "lucide-react";
 import { useRepoStore, type DialogField, type DialogState } from "./store/useRepoStore";
 import { usePrefs } from "./store/usePrefs";
@@ -83,7 +84,7 @@ function DialogBody({ dialog }: { dialog: DialogState }) {
       onKeyDown={(e) => { if (e.key === "Escape") close(null); }}>
       <div className="w-[420px] rounded-lg border border-line bg-elev p-5 shadow-2xl animate-pop-in">
         <h2 className="mb-1 text-sm font-semibold text-gray-100">{dialog.title}</h2>
-        {dialog.message && <p className="mb-4 text-xs leading-relaxed text-gray-400">{dialog.message}</p>}
+        {dialog.message && <p className="mb-4 whitespace-pre-line break-words text-xs leading-relaxed text-gray-400">{dialog.message}</p>}
         {dialog.fields.map(renderField)}
         <div className="mt-2 flex justify-end gap-2">
           <button className="rounded-md px-3 py-1.5 text-xs text-gray-300 hover:bg-line" onClick={() => close(null)}>Cancelar</button>
@@ -222,6 +223,19 @@ function Modals() {
 
 export default function App() {
   useGitEvents();
+  // Aviso si el git instalado es anterior al mínimo recomendado (parches de seguridad al clonar; auditoría B-04) o no existe.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      invoke<{ version: string; minimum: string; ok: boolean }>("check_git_version")
+        .then((g) => {
+          if (!g.ok) {
+            useRepoStore.getState().toast(`Tu git (${g.version || "versión desconocida"}) es anterior a la recomendada (${g.minimum}). Actualízalo: incluye correcciones de seguridad al clonar repositorios.`);
+          }
+        })
+        .catch(() => useRepoStore.getState().toast("No se encontró git en este equipo. CaesarGit necesita git instalado y en el PATH."));
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, []);
   const tab = useRepoStore((s) => s.tabs.find((t) => t.info.id === s.activeId) ?? null);
   const newTabOpen = useRepoStore((s) => s.newTabOpen);
   const zoom = usePrefs((s) => s.zoom);

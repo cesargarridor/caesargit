@@ -150,6 +150,7 @@
     "allow-submodule-sync",
     "allow-submodule-update",
     "allow-toggle-hook",
+    "allow-trust-repo",
     "allow-undo-action",
     "allow-undo-last-commit",
     "allow-undo-state",

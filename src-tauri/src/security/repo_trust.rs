@@ -1,0 +1,418 @@
+//! Confianza por repositorio (auditoría H-01).
+//!
+//! Git ejecuta programas definidos en la configuración local del repo (`.git/config`) y en `.git/hooks`.
+//! Una carpeta ajena (zip, USB, carpeta compartida) puede traerlos ya puestos: `core.sshCommand`, filtros
+//! `clean/smudge`, credential helpers, hooks de commit/checkout... Antes de lanzar CUALQUIER comando git en un
+//! repo se calcula la lista de esas «cosas que git ejecutaría». Si no está vacía y el usuario no ha aceptado
+//! exactamente esa lista, se devuelve el error `untrusted_repo` y no se ejecuta nada más en ese repo.
+//!
+//! La decisión se guarda (ruta + huella de la lista) en `trusted-repos.json`, en la carpeta de configuración del
+//! usuario. Si la lista cambia (otra clave peligrosa, otro hook), se vuelve a preguntar.
+//!
+//! Leer la config con `git config --list` no ejecuta nada, y `rev-parse` tampoco: es seguro hacerlo antes de confiar.
+use crate::error::{AppError, Result};
+use crate::git::executor;
+use crate::security::path_guard;
+use once_cell::sync::Lazy;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+/// Cada cuánto se vuelve a calcular la lista (los comandos se encadenan: no se recalcula en cada uno).
+const RECHECK: Duration = Duration::from_secs(30);
+
+#[derive(Default)]
+struct State {
+    loaded: bool,
+    /// ruta canónica del repo -> huella aceptada
+    trusted: HashMap<String, String>,
+    /// ruta canónica -> (huella comprobada, cuándo)
+    verified: HashMap<PathBuf, (String, Instant)>,
+}
+
+static STATE: Lazy<Mutex<State>> = Lazy::new(|| Mutex::new(State::default()));
+
+#[cfg(test)]
+static TEST_TRUSTED: Lazy<Mutex<Vec<PathBuf>>> = Lazy::new(|| Mutex::new(Vec::new()));
+
+/// Solo para tests de otros módulos: marca un repo como de confianza sin pasar por la lista.
+#[cfg(test)]
+pub fn test_trust(path: &Path) {
+    let p = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    TEST_TRUSTED.lock().unwrap_or_else(|e| e.into_inner()).push(p);
+}
+
+#[derive(Serialize, Deserialize, Default)]
+struct StoreFile {
+    trusted: Vec<StoreEntry>,
+}
+#[derive(Serialize, Deserialize)]
+struct StoreEntry {
+    path: String,
+    fp: String,
+}
+
+#[cfg(not(test))]
+fn store_path() -> Option<PathBuf> {
+    let base = if cfg!(windows) {
+        std::env::var_os("APPDATA").map(PathBuf::from)
+    } else if cfg!(target_os = "macos") {
+        std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library").join("Application Support"))
+    } else {
+        std::env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+    };
+    base.map(|b| b.join("CaesarGit").join("trusted-repos.json"))
+}
+
+/// En los tests no se toca el disco del usuario.
+#[cfg(test)]
+fn store_path() -> Option<PathBuf> {
+    None
+}
+
+fn lock() -> std::sync::MutexGuard<'static, State> {
+    let mut g = STATE.lock().unwrap_or_else(|e| e.into_inner());
+    if !g.loaded {
+        g.loaded = true;
+        if let Some(text) = store_path().and_then(|p| std::fs::read_to_string(p).ok()) {
+            if let Ok(f) = serde_json::from_str::<StoreFile>(&text) {
+                g.trusted = f.trusted.into_iter().map(|e| (e.path, e.fp)).collect();
+            }
+        }
+    }
+    g
+}
+
+fn persist(trusted: &HashMap<String, String>) {
+    let Some(p) = store_path() else { return };
+    let mut entries: Vec<StoreEntry> = trusted.iter().map(|(path, fp)| StoreEntry { path: path.clone(), fp: fp.clone() }).collect();
+    entries.sort_by(|a, b| a.path.cmp(&b.path));
+    if let Some(dir) = p.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    if let Ok(text) = serde_json::to_string_pretty(&StoreFile { trusted: entries }) {
+        let _ = std::fs::write(p, text);
+    }
+}
+
+fn key_of(root: &Path) -> String {
+    root.to_string_lossy().into_owned()
+}
+
+/// FNV-1a de 64 bits (no es criptográfica: solo detecta cambios en la lista).
+fn fingerprint(risks: &[String]) -> String {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in risks.join("\n").as_bytes() {
+        h ^= *b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    format!("{h:016x}")
+}
+
+// ───────────────────────── qué se considera peligroso ─────────────────────────
+
+/// ¿Esta clave de config (con ese valor) hace que git ejecute un programa o amplíe lo que puede ejecutar?
+fn is_dangerous(key: &str, val: &str) -> bool {
+    let k = key.to_ascii_lowercase();
+    let Some((section, _)) = k.split_once('.') else { return false };
+    let name = k.rsplit('.').next().unwrap_or("");
+    // Subsección: lo que queda entre la sección y el nombre (`url.<base>.insteadOf`, `filter.<x>.clean`...).
+    let sub = if k.matches('.').count() >= 2 { &k[section.len() + 1..k.len() - name.len() - 1] } else { "" };
+    if val.trim().is_empty() {
+        return false;
+    }
+    match section {
+        "core" => matches!(name, "sshcommand" | "gitproxy" | "pager" | "editor" | "askpass" | "hookspath" | "alternaterefscommand"),
+        "sequence" => name == "editor",
+        "credential" => name == "helper",
+        "gpg" => name == "program",
+        "diff" => matches!(name, "external" | "textconv" | "command"),
+        "merge" => name == "driver",
+        "filter" => matches!(name, "clean" | "smudge" | "process"),
+        "remote" => matches!(name, "uploadpack" | "receivepack" | "vcs"),
+        "pager" => true,
+        "include" | "includeif" => name == "path",
+        "trailer" => matches!(name, "cmd" | "command"),
+        "interactive" => name == "difffilter",
+        "lfs" => name == "path",
+        "protocol" => name == "allow" && val.trim().eq_ignore_ascii_case("always"),
+        "submodule" => name == "update" && val.trim_start().starts_with('!'),
+        "url" => matches!(name, "insteadof" | "pushinsteadof") && sub.contains("::"),
+        _ => false,
+    }
+}
+
+fn short(s: &str) -> String {
+    let clean: String = s.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    if clean.chars().count() > 100 {
+        clean.chars().take(100).collect::<String>() + "…"
+    } else {
+        clean
+    }
+}
+
+/// Salida de `git config --list --show-scope -z`: pares `ámbito\0clave\nvalor\0`. Solo cuentan los ámbitos
+/// del propio repo (`local`, `worktree`); el global y el del sistema son del usuario.
+fn risky_config(out: &str) -> Vec<String> {
+    let toks: Vec<&str> = out.split('\0').collect();
+    let mut risks = Vec::new();
+    for pair in toks.chunks(2) {
+        let [scope, kv] = pair else { continue };
+        if *scope != "local" && *scope != "worktree" {
+            continue;
+        }
+        let (key, val) = kv.split_once('\n').unwrap_or((kv, ""));
+        if is_dangerous(key, val) {
+            risks.push(format!("{key} = {}", short(val)));
+        }
+    }
+    risks
+}
+
+#[cfg(unix)]
+fn is_exec(p: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(p).map(|m| m.permissions().mode() & 0o111 != 0).unwrap_or(false)
+}
+#[cfg(not(unix))]
+fn is_exec(_p: &Path) -> bool {
+    true
+}
+
+/// Hooks reales (no `.sample`, no `.disabled`) que git ejecutaría.
+async fn risky_hooks(root: &Path) -> Vec<String> {
+    let Ok(out) = executor::read(root, &["rev-parse", "--git-path", "hooks"]).await else { return Vec::new() };
+    let dir = PathBuf::from(out.trim_end_matches(['\n', '\r']));
+    let dir = if dir.is_absolute() { dir } else { root.join(dir) };
+    let Ok(rd) = std::fs::read_dir(&dir) else { return Vec::new() };
+    let mut names: Vec<String> = Vec::new();
+    for e in rd.flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if name.ends_with(".sample") || name.ends_with(".disabled") {
+            continue;
+        }
+        let p = e.path();
+        if p.is_file() && is_exec(&p) {
+            names.push(format!("hook: {}", short(&name)));
+        }
+    }
+    names
+}
+
+async fn collect_risks(root: &Path) -> Result<Vec<String>> {
+    let out = executor::read(root, &["config", "--list", "--show-scope", "-z"]).await?;
+    let mut risks = risky_config(&out);
+    risks.extend(risky_hooks(root).await);
+    risks.sort();
+    risks.dedup();
+    Ok(risks)
+}
+
+fn message(risks: &[String]) -> String {
+    let mut m = String::from("Este repositorio define comandos que git ejecutaría al usarlo:");
+    for r in risks.iter().take(8) {
+        m.push_str("\n• ");
+        m.push_str(r);
+    }
+    if risks.len() > 8 {
+        m.push_str(&format!("\n… y {} más", risks.len() - 8));
+    }
+    m
+}
+
+// ───────────────────────── API ─────────────────────────
+
+/// Falla con `untrusted_repo` si el repo define comandos que el usuario no ha aceptado. `root` canonizado.
+pub async fn ensure_trusted(root: &Path) -> Result<()> {
+    #[cfg(test)]
+    if TEST_TRUSTED.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|p| p == root) {
+        return Ok(());
+    }
+    {
+        let g = lock();
+        if let Some((_, at)) = g.verified.get(root) {
+            if at.elapsed() < RECHECK {
+                return Ok(());
+            }
+        }
+    }
+    let risks = collect_risks(root).await?;
+    let fp = if risks.is_empty() { String::new() } else { fingerprint(&risks) };
+    let mut g = lock();
+    if fp.is_empty() || g.trusted.get(&key_of(root)) == Some(&fp) {
+        g.verified.insert(root.to_path_buf(), (fp, Instant::now()));
+        return Ok(());
+    }
+    g.verified.remove(root);
+    Err(AppError::new("untrusted_repo", message(&risks)))
+}
+
+/// Acepta la lista actual del repo (la decisión del usuario o un cambio hecho por la propia app).
+pub async fn trust_root(root: &Path) -> Result<()> {
+    let risks = collect_risks(root).await?;
+    let fp = if risks.is_empty() { String::new() } else { fingerprint(&risks) };
+    let mut g = lock();
+    if !fp.is_empty() {
+        g.trusted.insert(key_of(root), fp.clone());
+        persist(&g.trusted);
+    }
+    g.verified.insert(root.to_path_buf(), (fp, Instant::now()));
+    Ok(())
+}
+
+/// Tras una acción explícita del usuario sobre un repo ya de confianza (editar un hook, instalar LFS):
+/// la lista cambia por decisión suya, no hay que volver a preguntar. Los errores no se propagan.
+pub async fn refresh_after_user_change(root: &Path) {
+    let _ = trust_root(root).await;
+}
+
+/// Olvida la comprobación reciente (para que el siguiente comando recalcule la lista).
+#[cfg(test)]
+pub fn forget_cache_for_tests(root: &Path) {
+    lock().verified.remove(root);
+}
+
+/// El usuario confía en este repo: se guarda la lista actual y se podrá abrir.
+#[tauri::command]
+pub async fn trust_repo(path: String) -> Result<()> {
+    let root = path_guard::open_repo_root_untrusted(&path).await?;
+    trust_root(&root).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sh(dir: &Path, args: &[&str]) {
+        let o = std::process::Command::new("git").args(args).current_dir(dir).output().unwrap();
+        assert!(o.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&o.stderr));
+    }
+
+    fn init() -> (tempfile::TempDir, PathBuf) {
+        let td = tempfile::tempdir().unwrap();
+        sh(td.path(), &["init", "-q", "-b", "main"]);
+        sh(td.path(), &["config", "user.name", "Test"]);
+        sh(td.path(), &["config", "user.email", "t@example.com"]);
+        let root = std::fs::canonicalize(td.path()).unwrap();
+        (td, root)
+    }
+
+    #[test]
+    fn claves_peligrosas_y_benignas() {
+        for (k, v) in [
+            ("core.sshCommand", "touch /tmp/x"),
+            ("core.hooksPath", "/tmp/h"),
+            ("core.pager", "evil"),
+            ("credential.helper", "!evil"),
+            ("credential.https://github.com.helper", "evil"),
+            ("filter.x.clean", "evil %f"),
+            ("filter.lfs.smudge", "git-lfs smudge -- %f"),
+            ("diff.ev.textconv", "evil"),
+            ("diff.external", "evil"),
+            ("merge.m.driver", "evil %A"),
+            ("gpg.program", "evil"),
+            ("gpg.ssh.program", "evil"),
+            ("remote.origin.uploadpack", "evil"),
+            ("remote.origin.vcs", "evil"),
+            ("pager.log", "evil"),
+            ("include.path", "../evil"),
+            ("includeIf.gitdir:/x/.path", "../evil"),
+            ("protocol.ext.allow", "always"),
+            ("submodule.s.update", "!evil"),
+            ("url.ext::sh -c evil.insteadOf", "https://x/"),
+            ("lfs.customtransfer.x.path", "evil"),
+            ("core.alternateRefsCommand", "evil"),
+        ] {
+            assert!(is_dangerous(k, v), "{k} debería marcarse");
+        }
+        for (k, v) in [
+            ("user.name", "x"),
+            ("user.email", "x@y"),
+            ("core.autocrlf", "true"),
+            ("core.fsmonitor", "false"),
+            ("remote.origin.url", "https://x/y.git"),
+            ("branch.main.remote", "origin"),
+            ("commit.gpgsign", "false"),
+            ("protocol.file.allow", "user"),
+            ("submodule.s.update", "checkout"),
+            ("core.sshCommand", ""),
+            ("diff.tool", "vimdiff"),
+            ("gitflow.branch.master", "main"),
+        ] {
+            assert!(!is_dangerous(k, v), "{k} no debería marcarse");
+        }
+    }
+
+    #[test]
+    fn solo_cuenta_la_config_del_repo() {
+        let out = "global\0core.sshCommand\nssh -i x\0local\0core.autocrlf\ntrue\0local\0core.sshCommand\ntouch /tmp/x\0command\0core.pager\ncat\0";
+        assert_eq!(risky_config(out), vec!["core.sshCommand = touch /tmp/x".to_string()]);
+        assert!(risky_config("").is_empty());
+        assert!(risky_config("local\0core.bare\0").is_empty());
+    }
+
+    #[tokio::test]
+    async fn repo_normal_no_pregunta() {
+        let (_td, root) = init();
+        ensure_trusted(&root).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn config_peligrosa_pide_confianza_y_se_recuerda() {
+        let (_td, root) = init();
+        sh(&root, &["config", "core.sshCommand", "touch /tmp/caesargit-pwn"]);
+        let e = ensure_trusted(&root).await.unwrap_err();
+        assert_eq!(e.code, "untrusted_repo");
+        assert!(e.message.contains("core.sshcommand") || e.message.contains("core.sshCommand"), "{}", e.message);
+        // aceptar esa lista
+        trust_root(&root).await.unwrap();
+        forget_cache_for_tests(&root);
+        ensure_trusted(&root).await.unwrap();
+        // una clave peligrosa nueva cambia la lista: vuelve a preguntar
+        sh(&root, &["config", "core.pager", "evil"]);
+        forget_cache_for_tests(&root);
+        assert_eq!(ensure_trusted(&root).await.unwrap_err().code, "untrusted_repo");
+    }
+
+    #[tokio::test]
+    async fn hook_real_pide_confianza_y_el_sample_no() {
+        let (_td, root) = init();
+        let hooks = root.join(".git").join("hooks");
+        std::fs::create_dir_all(&hooks).unwrap();
+        std::fs::write(hooks.join("pre-commit.sample"), "#!/bin/sh\n").unwrap();
+        std::fs::write(hooks.join("commit-msg.disabled"), "#!/bin/sh\n").unwrap();
+        ensure_trusted(&root).await.unwrap();
+        let h = hooks.join("pre-commit");
+        std::fs::write(&h, "#!/bin/sh\ntouch /tmp/caesargit-pwn\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&h, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        forget_cache_for_tests(&root);
+        let e = ensure_trusted(&root).await.unwrap_err();
+        assert_eq!(e.code, "untrusted_repo");
+        assert!(e.message.contains("hook: pre-commit"), "{}", e.message);
+    }
+
+    #[tokio::test]
+    async fn include_path_pide_confianza() {
+        let (_td, root) = init();
+        sh(&root, &["config", "include.path", "../evil.cfg"]);
+        assert_eq!(ensure_trusted(&root).await.unwrap_err().code, "untrusted_repo");
+    }
+
+    #[tokio::test]
+    async fn abrir_un_repo_con_config_peligrosa_falla_hasta_confiar() {
+        let (_td, root) = init();
+        sh(&root, &["config", "filter.x.clean", "touch /tmp/caesargit-pwn"]);
+        let p = root.to_string_lossy().into_owned();
+        assert_eq!(path_guard::open_repo_root(&p).await.unwrap_err().code, "untrusted_repo");
+        trust_repo(p.clone()).await.unwrap();
+        assert!(path_guard::open_repo_root(&p).await.is_ok());
+    }
+}

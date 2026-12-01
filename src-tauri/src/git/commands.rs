@@ -24,6 +24,17 @@ pub(crate) async fn rels(root: &Path, paths: &[String]) -> Result<Vec<String>> {
     paths.iter().map(|p| path_guard::safe_rel(root, p)).collect()
 }
 
+/// Ruta como pathspec LITERAL: `[id].tsx`, `*` o `:(glob)**` no se interpretan como patrones (auditoría M-02).
+/// Sin esto, git trata las rutas tras `--` como pathspec y una acción sobre un archivo podría afectar a otros.
+/// No usar junto a `GIT_LITERAL_PATHSPECS=1` (ese entorno ya hace literal el nombre completo, incluido el prefijo).
+pub(crate) fn lit(rel: &str) -> String {
+    format!(":(literal){rel}")
+}
+
+pub(crate) fn lits(rels: &[String]) -> Vec<String> {
+    rels.iter().map(|r| lit(r)).collect()
+}
+
 fn log_format_arg() -> String {
     format!("--format={}", parsers::LOG_FORMAT)
 }
@@ -48,7 +59,8 @@ pub(crate) async fn status_of(root: &Path) -> Result<RepoStatus> {
 }
 
 pub(crate) async fn file_change(root: &Path, rel: &str) -> Result<Option<FileChange>> {
-    let out = executor::read(root, &["status", "--porcelain=v2", "-z", "--untracked-files=all", "--", rel]).await?;
+    let spec = lit(rel);
+    let out = executor::read(root, &["status", "--porcelain=v2", "-z", "--untracked-files=all", "--", &spec]).await?;
     Ok(parsers::parse_status(&out).files.into_iter().next())
 }
 
@@ -127,8 +139,9 @@ pub(crate) async fn worktree_diff(root: &Path, rel: &str, staged: bool, ignore_w
     if ignore_ws {
         a.push("-w");
     }
+    let spec = lit(rel);
     a.push("--");
-    a.push(rel);
+    a.push(&spec);
     let out = executor::read(root, &a).await?;
     Ok(parsers::parse_diff(&out).into_iter().next().unwrap_or_else(|| empty_diff(rel)))
 }
@@ -642,7 +655,7 @@ pub async fn stash_push(
         a.extend(["-m", m]);
     }
     let rs = match paths.filter(|p| !p.is_empty()) {
-        Some(p) => rels(&r, &p).await?,
+        Some(p) => lits(&rels(&r, &p).await?),
         None => Vec::new(),
     };
     if !rs.is_empty() {
@@ -702,7 +715,7 @@ pub async fn stash_branch(repo_path: String, index: u32, name: String) -> Result
 #[tauri::command]
 pub async fn stage_paths(repo_path: String, paths: Vec<String>) -> Result<()> {
     let r = root(&repo_path).await?;
-    let rs = rels(&r, &paths).await?;
+    let rs = lits(&rels(&r, &paths).await?);
     let mut a = vec!["add", "-A", "--"];
     a.extend(rs.iter().map(String::as_str));
     tracked(&r, "Stage", async {
@@ -715,7 +728,7 @@ pub async fn stage_paths(repo_path: String, paths: Vec<String>) -> Result<()> {
 #[tauri::command]
 pub async fn unstage_paths(repo_path: String, paths: Vec<String>) -> Result<()> {
     let r = root(&repo_path).await?;
-    let rs = rels(&r, &paths).await?;
+    let rs = lits(&rels(&r, &paths).await?);
     tracked(&r, "Unstage", async {
         let mut a = if has_head(&r).await { vec!["reset", "-q", "HEAD", "--"] } else { vec!["rm", "-r", "-q", "--cached", "--ignore-unmatch", "--"] };
         a.extend(rs.iter().map(String::as_str));
@@ -872,7 +885,8 @@ pub async fn get_commit_file_diff(
     if ignore_whitespace {
         a.push("-w");
     }
-    a.extend([sha.as_str(), "--", rel.as_str()]);
+    let spec = lit(&rel);
+    a.extend([sha.as_str(), "--", spec.as_str()]);
     let out = executor::read(&r, &a).await?;
     let mut f = parsers::parse_diff(&out).into_iter().next().unwrap_or_else(|| empty_diff(&rel));
     if word_diff.unwrap_or(false) {
@@ -897,7 +911,7 @@ pub async fn get_commit_detail(repo_path: String, sha: String) -> Result<CommitN
 async fn ensure_tracked(root: &Path, rel: &str) -> Result<()> {
     if let Some(fc) = file_change(root, rel).await? {
         if fc.worktree == '?' {
-            executor::write(root, &["add", "-N", "--", rel]).await?;
+            executor::write(root, &["add", "-N", "--", &lit(rel)]).await?;
         }
     }
     Ok(())
@@ -1340,7 +1354,7 @@ pub async fn resolve_conflict(repo_path: String, path: String, content: String) 
     let rel = path_guard::safe_rel(&r, &path)?;
     let full = path_guard::safe_join(&r, &rel)?;
     tokio::fs::write(&full, content.as_bytes()).await?;
-    executor::write(&r, &["add", "--", &rel]).await?;
+    executor::write(&r, &["add", "--", &lit(&rel)]).await?;
     Ok(())
 }
 
@@ -1403,6 +1417,7 @@ mod tests {
         sh(d, &["config", "user.name", "Test"]);
         sh(d, &["config", "user.email", "t@example.com"]);
         sh(d, &["config", "commit.gpgsign", "false"]);
+        sh(d, &["config", "core.autocrlf", "false"]); // tests portables a Windows (autocrlf global)
         let p = d.to_string_lossy().into_owned();
         (td, p)
     }

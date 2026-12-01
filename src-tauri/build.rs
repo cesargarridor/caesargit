@@ -142,6 +142,7 @@ fn main() {
         "submodule_sync",
         "submodule_update",
         "toggle_hook",
+        "trust_repo",
         "undo_action",
         "undo_last_commit",
         "undo_state",

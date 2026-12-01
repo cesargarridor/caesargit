@@ -265,3 +265,44 @@ Nadie puede garantizar un «100 % seguro». Aun aplicando todo lo anterior queda
 - La notarización por keychain profile no se ha ejecutado de verdad; la primera vez pedirá la contraseña.
 - Ventana TOCTOU mínima entre validar y escribir rutas.
 - No es una garantía de «100 % seguro»: es una revisión estática más pruebas; no hay pentest dinámico.
+
+---
+
+## Segunda ronda (2026-12-01, v0.2.3, revisión en Windows)
+
+Revisión de todo el backend (`executor`, `arg_guard`, `path_guard`, `commands.rs`, `ext_a.rs`, `ext_b.rs`, `graph_engine`, watcher, updater, ACL, CI). Corrige además la sección anterior: **H-01 no estaba realmente cerrado** (solo se neutralizaba `core.fsmonitor`; hooks, `core.sshCommand`, filtros `clean/smudge`, credential helpers y `textconv` seguían ejecutándose al abrir una carpeta ajena).
+
+| Id | Hallazgo | Arreglo |
+|---|---|---|
+| H-01 | Un repo ajeno ejecutaba código con hooks, `core.sshCommand`, filtros, credential helpers, etc. | Nuevo `security/repo_trust.rs`: antes de lanzar CUALQUIER comando git se lista lo que la config local y `.git/hooks` harían ejecutar a git. Si no está vacío y el usuario no lo ha aceptado, falla con `untrusted_repo` y la interfaz pregunta «¿Confiar en este repositorio?». La decisión se guarda (ruta + huella de la lista) y se vuelve a preguntar si la lista cambia. Editar hooks o instalar LFS desde la app no vuelve a preguntar. |
+| N-01 | Gitflow pasaba a git valores de `.git/config` sin validar (`gitflow.branch.*` → `checkout`, `merge`, `push origin <valor>`): un valor `--receive-pack=…` se convertía en opción. | `load_flow` valida ramas, prefijos y tag con las mismas reglas que el formulario. |
+| M-02 (completo) | Solo «Descartar» trataba las rutas como literales; `clean_untracked`, stage, unstage, stash con rutas, aplicar archivo de stash, resolver conflicto y los diffs interpretaban `[id].tsx`, `*` o `:(glob)**` como patrón. | Pathspec `:(literal)…` en todas las operaciones de escritura y en los diffs que alimentan el stage por hunk. |
+| N-02 | `validate_url` (clone, remotos) era más laxa que la de submódulos: dejaba pasar `ssh://-oProxyCommand=…` (lo frenaba solo git ≥ 2.17). | La autoridad no puede empezar por `-` ni contener `@-`; se rechaza `--upload-pack`/`--exec` y el host scp debe empezar por carácter alfanumérico. |
+| N-03 | `validate_ref` admitía `+x` y `:x` al inicio: en un refspec fuerzan el push o lo convierten en borrado. | Rechazados. |
+| N-04 | `.git` se rechazaba solo por nombre exacto. | También `.git.`, `.git `, `.git::$INDEX_ALLOCATION`, `GIT~1` y caracteres Unicode ignorables (NTFS/HFS+). |
+| N-05 | `init_repo` escribía `.gitignore`/`LICENSE` tras `exists()` (seguía un enlace simbólico colgante). | `create_new`: nunca escribe a través de un enlace. |
+| B-04 (UI) | El aviso de versión de git no salía en la interfaz. | Al arrancar se avisa si git es anterior a 2.45.1 o no está instalado. |
+| W-01 | **Fallo real en Windows** hallado al ejecutar los tests allí: `git worktree add` fallaba con la ruta `\\?\C:\…`. | Se quita el prefijo antes de pasarla a git. |
+
+**Comprobado**: `tsc`, `npm run build`, `node scripts/check-acl.mjs` (151 comandos), `cargo test` en **Windows**: 87/87 (antes 80 en macOS; +7 tests nuevos de confianza, rutas literales, Gitflow, `.git` y `write_new`). Los 9 tests que fallaban en Windows eran suposiciones de macOS (saltos de línea CRLF por `core.autocrlf`, `/tmp/x`, separadores de la URL de un submódulo) y se han hecho portables.
+
+**Decisiones: lo que NO se ha cambiado y por qué**
+- **Undo/redo**: restaurar es destructivo por diseño (borra ramas/tags creados después y reescribe el árbol de trabajo), pero el estado previo se guarda en «Rehacer» mientras la app esté abierta. No es un fallo de seguridad.
+- **`git://`** sigue permitido (sin cifrar; hoy casi no se usa). Quitarlo podría romper remotos antiguos.
+- **`freezePrototype`** sin activar: no se puede validar sin ejecutar la app real, y si rompe CodeMirror/React la app no arranca.
+- **Firma de código de Windows**: requiere un certificado (SmartScreen avisará hasta entonces).
+
+### Verificación posterior (2026-12-01)
+
+- **`cargo audit`** (RustSec, 1592 avisos, 508 crates): 0 vulnerabilidades. Se actualizó `sha2` 0.11.2 → 0.11.3 (la versión anterior estaba retirada). Quedan 3 avisos sin parche disponible: `chrono` y `proc-macro-error` (sin mantenimiento) y `glib 0.18` (unsound, solo Linux, lo arrastra GTK de Tauri).
+- **`npm audit`**: 0 (se subió `vite` a 6.4.6, que trae el `esbuild` corregido; era solo del servidor de desarrollo).
+- **`cargo clippy --all-targets`**: sin avisos. **`cargo test` en Windows**: 87/87.
+- **Ventana de confianza** probada en la interfaz real (navegador integrado con el backend simulado): aparece con la lista exacta de comandos; *Cancelar* no llama a `trust_repo` ni abre el repo; *Confiar y abrir* llama una vez a `trust_repo`, reintenta `open_repo` y abre el repo. El aviso de versión de git también se invoca al arrancar.
+- **GitHub**: activadas las alertas y las actualizaciones de seguridad de Dependabot, y dos rulesets que impiden borrar o reescribir el historial de `master` y borrar o mover los tags `v*` (los pushes normales de `release.mjs` siguen funcionando). El repo ya tenía secret scanning y push protection activados.
+- Frontend: revisados todos los puntos donde entra texto externo (mensajes de commit, nombres, notas de actualización, imágenes `data:` con MIME de lista fija, portapapeles): se pintan como texto de React o dentro de CodeMirror de solo lectura.
+
+**Pendiente y fuera de mi alcance** (requiere una acción tuya):
+- **2FA de la cuenta de GitHub**: la API no me lo muestra; compruébalo en github.com/settings/security. Si la cuenta se compromete, se pueden publicar actualizaciones firmadas.
+- **Contraseña de la clave del actualizador**: el workflow usa `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, pero ese secreto no existe en el repo, así que la clave se firma sin contraseña. Cambiarla obliga a generar una clave nueva y las apps ya instaladas dejarían de aceptar actualizaciones, por eso no se ha tocado.
+- **Firma de código de Windows** (certificado de pago) y prueba en Linux.
+- Sigue sin ser una garantía de «100 % seguro».

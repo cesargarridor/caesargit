@@ -158,6 +158,7 @@ pub fn run() {
             git::commands::file_history,
             git::commands::watch_repo,
             git::commands::unwatch_repo,
+            security::repo_trust::trust_repo,
             updater::app_version,
             updater::check_update,
             updater::install_update,

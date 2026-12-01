@@ -502,6 +502,22 @@ pub async fn init_templates() -> Result<InitTemplates> {
     })
 }
 
+/// Crea el archivo solo si NO existe (`create_new` falla también ante un enlace simbólico colgante: nunca escribe
+/// a través de él). Si ya existe, lo deja como está.
+async fn write_new(path: &Path, content: &str) -> Result<()> {
+    use tokio::io::AsyncWriteExt;
+    match tokio::fs::OpenOptions::new().write(true).create_new(true).open(path).await {
+        Ok(mut f) => {
+            f.write_all(content.as_bytes()).await?;
+            // tokio escribe en segundo plano: sin `flush` el archivo podía quedar vacío al soltarlo.
+            f.flush().await?;
+            Ok(())
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
+        Err(e) => Err(e.into()),
+    }
+}
+
 /// Crea (si falta) la carpeta e inicializa un repo. Devuelve la ruta final.
 #[tauri::command]
 pub async fn init_repo(path: String, default_branch: Option<String>, gitignore_template: Option<String>, license: Option<String>) -> Result<String> {
@@ -532,17 +548,11 @@ pub async fn init_repo(path: String, default_branch: Option<String>, gitignore_t
     let canon = std::fs::canonicalize(&d)?;
     executor::write(&canon, &["init", "-b", &branch]).await?;
     if let Some(c) = gi {
-        let f = canon.join(".gitignore");
-        if !f.exists() {
-            tokio::fs::write(&f, c).await?;
-        }
+        write_new(&canon.join(".gitignore"), c).await?;
     }
     if let Some(l) = lic.as_deref() {
         let holder = executor::read(&canon, &["config", "user.name"]).await.ok().and_then(trimmed).unwrap_or_else(|| "The authors".into());
-        let f = canon.join("LICENSE");
-        if !f.exists() {
-            tokio::fs::write(&f, license_text(l, &holder, current_year())?).await?;
-        }
+        write_new(&canon.join("LICENSE"), &license_text(l, &holder, current_year())?).await?;
     }
     Ok(display_path(&canon))
 }
@@ -759,13 +769,14 @@ pub async fn resolve_with_side(repo_path: String, path: String, side: String) ->
         "theirs" => "--theirs",
         _ => return Err(AppError::invalid_arg("side debe ser ours o theirs")),
     };
-    match executor::write(&r, &["checkout", flag, "--", &rel]).await {
+    let spec = commands::lit(&rel);
+    match executor::write(&r, &["checkout", flag, "--", &spec]).await {
         Ok(_) => {
-            executor::write(&r, &["add", "--", &rel]).await?;
+            executor::write(&r, &["add", "--", &spec]).await?;
         }
         Err(_) => {
             // Conflicto delete/modify: el lado elegido borró el archivo.
-            executor::write(&r, &["rm", "-q", "--", &rel]).await?;
+            executor::write(&r, &["rm", "-q", "--", &spec]).await?;
         }
     }
     Ok(())
@@ -781,15 +792,16 @@ pub async fn stash_apply_file(repo_path: String, index: u32, path: String) -> Re
     reject_dot_git(Path::new(&rel))?;
     let st = format!("stash@{{{index}}}");
     let st3 = format!("stash@{{{index}}}^3");
+    let spec = commands::lit(&rel);
     tracked(&r, "Aplicar archivo de stash", async {
-        if executor::write(&r, &["checkout", &st, "--", &rel]).await.is_err() {
+        if executor::write(&r, &["checkout", &st, "--", &spec]).await.is_err() {
             // Archivo sin seguimiento: vive en el tercer padre del stash.
-            executor::write(&r, &["checkout", &st3, "--", &rel]).await?;
+            executor::write(&r, &["checkout", &st3, "--", &spec]).await?;
         }
         if commands::has_head(&r).await {
-            executor::write(&r, &["reset", "-q", "HEAD", "--", &rel]).await?;
+            executor::write(&r, &["reset", "-q", "HEAD", "--", &spec]).await?;
         } else {
-            executor::write(&r, &["rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", &rel]).await?;
+            executor::write(&r, &["rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", &spec]).await?;
         }
         Ok(())
     })
@@ -829,7 +841,8 @@ pub async fn clean_untracked(repo_path: String, paths: Option<Vec<String>>) -> R
             for x in &rs {
                 reject_dot_git(Path::new(x))?;
             }
-            rs
+            // Literal: un archivo `[id].tsx` o `*` no puede arrastrar a otros sin seguimiento (auditoría M-02).
+            commands::lits(&rs)
         }
         None => Vec::new(),
     };
@@ -1389,7 +1402,8 @@ pub async fn compare_file_diff(
     if ignore_whitespace.unwrap_or(false) {
         args.push("-w");
     }
-    args.extend([a.as_str(), b.as_str(), "--", rel.as_str()]);
+    let spec = commands::lit(&rel);
+    args.extend([a.as_str(), b.as_str(), "--", spec.as_str()]);
     let out = executor::read(&r, &args).await?;
     let mut f = parsers::parse_diff(&out).into_iter().next().unwrap_or_else(|| commands::empty_diff(&rel));
     if word_diff.unwrap_or(false) {
@@ -1448,6 +1462,9 @@ mod tests {
         sh(d, &["config", "user.name", "Test"]);
         sh(d, &["config", "user.email", "t@example.com"]);
         sh(d, &["config", "commit.gpgsign", "false"]);
+        sh(d, &["config", "core.autocrlf", "false"]); // tests portables a Windows (autocrlf global)
+        // Algunos tests fijan a propósito claves que el control de confianza marcaría (`diff.<drv>.textconv`...).
+        crate::security::repo_trust::test_trust(d);
         let p = d.to_string_lossy().into_owned();
         (td, p)
     }
@@ -2121,5 +2138,47 @@ mod tests {
         let out = executor::read(&r, &["var", "GIT_PAGER"]).await;
         std::env::remove_var("GIT_PAGER");
         assert!(!out.unwrap().contains("pager-malicioso"));
+    }
+
+    /// M-02: stage y limpieza tratan la ruta como literal; `[a].txt` no arrastra a `a.txt`.
+    #[tokio::test]
+    async fn m02_rutas_con_comodines_son_literales() {
+        let (td, p) = init();
+        let d = td.path();
+        commit_file(&p, d, "base.txt", "1\n", "base").await;
+        // stage
+        std::fs::write(d.join("[id].tsx"), "x\n").unwrap();
+        std::fs::write(d.join("i.tsx"), "x\n").unwrap();
+        c::stage_paths(p.clone(), vec!["[id].tsx".into()]).await.unwrap();
+        let st = c::get_status(p.clone()).await.unwrap();
+        assert!(st.files.iter().find(|f| f.path == "[id].tsx").unwrap().staged);
+        assert!(!st.files.iter().find(|f| f.path == "i.tsx").unwrap().staged, "stage de un archivo arrastró a otro");
+        // limpieza de archivos sin seguimiento
+        std::fs::write(d.join("[a].txt"), "x\n").unwrap();
+        std::fs::write(d.join("a.txt"), "x\n").unwrap();
+        clean_untracked(p.clone(), Some(vec!["[a].txt".into()])).await.unwrap();
+        assert!(!d.join("[a].txt").exists());
+        assert!(d.join("a.txt").exists(), "limpiar un archivo borró otro");
+    }
+
+    /// `init_repo` no escribe a través de un archivo ya existente (ni de un enlace colgante).
+    #[tokio::test]
+    async fn write_new_no_pisa_lo_existente() {
+        let td = tempfile::tempdir().unwrap();
+        let f = td.path().join("LICENSE");
+        std::fs::write(&f, "mio").unwrap();
+        write_new(&f, "otro").await.unwrap();
+        assert_eq!(std::fs::read_to_string(&f).unwrap(), "mio");
+        let g = td.path().join("nuevo");
+        write_new(&g, "hola").await.unwrap();
+        assert_eq!(std::fs::read_to_string(&g).unwrap(), "hola");
+        #[cfg(unix)]
+        {
+            let victim = td.path().join("victima");
+            let link = td.path().join("colgante");
+            std::os::unix::fs::symlink(&victim, &link).unwrap();
+            write_new(&link, "x").await.unwrap();
+            assert!(!victim.exists(), "se escribió a través del enlace colgante");
+        }
     }
 }

@@ -3,8 +3,18 @@ use crate::error::{AppError, Result};
 use crate::git::executor;
 use std::path::{Component, Path, PathBuf};
 
-/// Canoniza `path` y obtiene la raíz real con `git rev-parse --show-toplevel`.
+/// Canoniza `path`, obtiene la raíz real con `git rev-parse --show-toplevel` y exige que el repo sea de
+/// confianza (auditoría H-01): si define comandos que git ejecutaría y el usuario no los ha aceptado, falla
+/// con `untrusted_repo` antes de lanzar ningún otro comando.
 pub async fn open_repo_root(path: &str) -> Result<PathBuf> {
+    let root = open_repo_root_untrusted(path).await?;
+    crate::security::repo_trust::ensure_trusted(&root).await?;
+    Ok(root)
+}
+
+/// Igual que `open_repo_root` pero sin comprobar la confianza. Solo para decidir si se confía (`trust_repo`).
+/// `rev-parse` no ejecuta nada definido por la config del repo.
+pub async fn open_repo_root_untrusted(path: &str) -> Result<PathBuf> {
     if path.is_empty() || path.contains('\0') {
         return Err(AppError::invalid_path("ruta de repositorio vacía o con NUL"));
     }
@@ -57,9 +67,23 @@ pub fn safe_join(root: &Path, rel: &str) -> Result<PathBuf> {
     Ok(result)
 }
 
-/// Rechaza cualquier ruta con un componente `.git` (hooks, config...), sin distinguir mayúsculas.
+/// ¿Este nombre de archivo/carpeta es `.git` o un alias que el sistema de archivos resuelve a `.git`?
+/// NTFS: `.git.`, `.git ` (punto o espacio final), `.git::$INDEX_ALLOCATION` (flujo alterno), `GIT~1` (nombre corto 8.3).
+/// HFS+/APFS: caracteres Unicode ignorables dentro del nombre (`.g\u{200c}it`). Sin distinguir mayúsculas.
+pub fn is_dot_git_name(name: &std::ffi::OsStr) -> bool {
+    let s = name.to_string_lossy();
+    let base = s.split(':').next().unwrap_or("");
+    let cleaned: String = base
+        .chars()
+        .filter(|c| !matches!(*c, '\u{200c}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{206a}'..='\u{206f}' | '\u{feff}'))
+        .collect();
+    let t = cleaned.trim_end_matches(['.', ' ']).to_ascii_lowercase();
+    t == ".git" || t == "git~1"
+}
+
+/// Rechaza cualquier ruta con un componente `.git` (hooks, config...), sin distinguir mayúsculas ni alias de Windows/macOS.
 pub fn reject_dot_git(rel: &Path) -> Result<()> {
-    if rel.components().any(|c| c.as_os_str().eq_ignore_ascii_case(".git")) {
+    if rel.components().any(|c| is_dot_git_name(c.as_os_str())) {
         return Err(AppError::invalid_path("no se permite acceder a .git"));
     }
     Ok(())
@@ -147,6 +171,18 @@ mod tests {
         assert!(safe_rel(&r, "sub/.git/x").is_err());
         assert!(safe_rel(&r, ".gitignore").is_ok());
         assert!(safe_rel(&r, "a.git/x").is_ok());
+    }
+
+    #[test]
+    fn dot_git_aliases_rejected() {
+        use std::ffi::OsStr;
+        for n in [".git", ".GIT", ".git.", ".git ", ".git. .", "GIT~1", "git~1", ".git::$INDEX_ALLOCATION", ".g\u{200c}it", ".\u{feff}git"] {
+            assert!(is_dot_git_name(OsStr::new(n)), "{n:?} debe ser .git");
+            assert!(reject_dot_git(Path::new(&format!("x/{n}/config"))).is_err(), "{n:?}");
+        }
+        for n in [".gitignore", ".github", "a.git", "git", "git~2", ".gitmodules", "legit"] {
+            assert!(!is_dot_git_name(OsStr::new(n)), "{n:?} no es .git");
+        }
     }
 
     #[cfg(unix)]
