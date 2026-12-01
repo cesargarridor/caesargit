@@ -45,7 +45,7 @@ export default function ImageDiff({ revs }: { revs: ImageRevs }) {
       <div className="flex h-full items-center justify-center text-xs text-gray-500">{side === "o" ? "Archivo nuevo" : "Archivo eliminado"}</div>
     );
   const label = (t: string, b: Blob | null, d?: string) => (
-    <div className="text-center text-[10px] text-gray-400">{t}{b ? ` · ${kb(b.size)}${d ? ` · ${d}` : ""}` : ""}</div>
+    <div className="text-center text-[12px] text-gray-400">{t}{b ? ` · ${kb(b.size)}${d ? ` · ${d}` : ""}` : ""}</div>
   );
   const checker = { backgroundImage: "repeating-conic-gradient(rgb(var(--c-elev)) 0% 25%, rgb(var(--c-panel)) 0% 50%)", backgroundSize: "16px 16px" };
   const both = o.blob && n.blob;

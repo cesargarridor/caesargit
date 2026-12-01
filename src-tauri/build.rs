@@ -59,6 +59,7 @@ fn main() {
         "get_reflog",
         "get_repo_config",
         "get_status",
+        "status_fingerprint",
         "hook_templates",
         "ignore_path",
         "ignore_pattern",

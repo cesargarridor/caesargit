@@ -12,6 +12,8 @@ import { StatusBar } from "./components/layout/StatusBar";
 import { NewTabView } from "./components/layout/NewTabView";
 import { CommandPalette } from "./components/layout/CommandPalette";
 import { CommitGraph } from "./components/graph/CommitGraph";
+import CenterDiff from "./components/inspector/CenterDiff";
+import { useCenterDiff } from "./store/useCenterDiff";
 import WipPanel from "./components/inspector/WipPanel";
 import CommitDetail from "./components/inspector/CommitDetail";
 import BlameModal from "./components/inspector/BlameModal";
@@ -38,7 +40,7 @@ const ShortcutsModal = lazy(() => import("./components/tools/ShortcutsModal"));
 const PreferencesModal = lazy(() => import("./components/settings/PreferencesModal"));
 const RepoSettingsModal = lazy(() => import("./components/tools/RepoSettingsModal"));
 
-const handleV = "w-px bg-line transition-colors hover:bg-amber data-[resize-handle-state=drag]:bg-amber";
+const handleV = "relative w-[5px] shrink-0 cursor-col-resize bg-line/70 transition-colors hover:bg-amber data-[resize-handle-state=drag]:bg-amber";
 
 
 function DialogHost() {
@@ -110,6 +112,19 @@ function Toasts() {
   );
 }
 
+/** Barra fina animada bajo la toolbar mientras se carga o se escribe en el repo. */
+function LoadBar() {
+  const active = useRepoStore((s) => {
+    const t = s.tabs.find((x) => x.info.id === s.activeId);
+    return !!t && (t.loading || t.busy > 0 || t.syncing > 0 || t.loadingMore);
+  });
+  return (
+    <div className="relative h-[3px] shrink-0 overflow-hidden bg-transparent" aria-hidden={!active}>
+      {active && <div className="load-bar absolute inset-y-0 w-1/3 rounded-full bg-amber" />}
+    </div>
+  );
+}
+
 const OP_LABEL: Record<string, string> = { merge: "Merge", rebase: "Rebase", "cherry-pick": "Cherry-pick", revert: "Revert" };
 
 function OperationBanner() {
@@ -125,10 +140,10 @@ function OperationBanner() {
       <span className="font-semibold text-gray-100">{OP_LABEL[op] ?? op} en curso</span>
       {conflicts.length > 0 && (
         <span className="flex items-center gap-1 text-gray-300">
-          <span className="animate-pulse-badge rounded-full bg-git-conflict px-1.5 py-px font-mono text-[10px] text-white">{conflicts.length}</span>
+          <span className="animate-pulse-badge rounded-full bg-git-conflict px-1.5 py-px font-mono text-[12px] text-white">{conflicts.length}</span>
           conflictos:
           {conflicts.slice(0, 4).map((f) => (
-            <button key={f.path} className="rounded bg-elev px-1.5 py-0.5 font-mono text-[11px] hover:text-amber"
+            <button key={f.path} className="rounded bg-elev px-1.5 py-0.5 font-mono text-[13px] hover:text-amber"
               onClick={() => setModal({ kind: "conflict", path: f.path })}>{f.path}</button>
           ))}
           {conflicts.length > 4 && <span>+{conflicts.length - 4}</span>}
@@ -220,31 +235,44 @@ export default function App() {
     void getCurrentWebview().setZoom(zoom / 100).catch(() => undefined);
   }, [zoom]);
 
+  const centerOpen = useCenterDiff((s) => !!tab && s.target?.repoId === tab.info.id);
+  const closeCenter = useCenterDiff((s) => s.close);
+  const selection = useRepoStore((s) => s.selection);
+  // si cambia la selección a otra cosa que el archivo mostrado (otro commit, WIP, nada), vuelve el grafo
+  useEffect(() => {
+    const t = useCenterDiff.getState().target;
+    if (!t) return;
+    if (!selection) closeCenter();
+    else if (selection.kind === "commit" && (t.kind !== "commit" || t.sha !== selection.sha)) closeCenter();
+    else if (selection.kind === "wip" && t.kind !== "wip") closeCenter();
+  }, [selection, closeCenter]);
   const showMain = !!tab && !newTabOpen;
   return (
     <div className="flex h-full flex-col bg-app text-gray-200">
       <RepoTabBar />
       {showMain && <ActionToolbar />}
+      {showMain && <LoadBar />}
       {showMain && <OperationBanner />}
       {showMain && <BisectBanner />}
       <div className="min-h-0 flex-1">
         {!showMain ? <NewTabView /> : (
-          <PanelGroup direction="horizontal" autoSaveId="caesargit-main-v2" key={`${showLeft}-${showRight}`}>
+          <PanelGroup direction="horizontal" autoSaveId="caesargit-main-v3" key={`${showLeft}-${showRight}`}>
             {showLeft && (
               <>
-                <Panel id="left" order={1} defaultSize={15} minSize={10} maxSize={35} className="bg-panel">
+                <Panel id="left" order={1} defaultSize={19} minSize={10} maxSize={50} className="bg-panel">
                   <div data-pane="sidebar" tabIndex={-1} className="h-full outline-none"><Sidebar /></div>
                 </Panel>
                 <PanelResizeHandle className={handleV} />
               </>
             )}
-            <Panel id="center" order={2} defaultSize={57} minSize={30} className="relative">
+            <Panel id="center" order={2} defaultSize={53} minSize={20} className="relative">
               <CommitGraph />
+              {centerOpen && <CenterDiff />}
             </Panel>
             {showRight && (
               <>
                 <PanelResizeHandle className={handleV} />
-                <Panel id="right" order={3} defaultSize={28} minSize={18} maxSize={55} className="bg-panel">
+                <Panel id="right" order={3} defaultSize={28} minSize={14} maxSize={65} className="bg-panel">
                   <div data-pane="inspector" tabIndex={-1} className="h-full outline-none"><Inspector /></div>
                 </Panel>
               </>

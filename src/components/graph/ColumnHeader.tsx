@@ -79,7 +79,7 @@ export function ColumnHeader({ columns, onChange }: Props) {
 
   return (
     <div
-      className="sticky top-0 z-20 flex h-6 select-none items-stretch border-b border-line bg-panel text-[10px] font-semibold tracking-wide text-gray-500"
+      className="sticky top-0 z-20 flex h-6 select-none items-stretch border-b border-line bg-panel text-[12px] font-semibold tracking-wide text-gray-500"
       onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); }}
     >
       {visible.map((c, i) => (

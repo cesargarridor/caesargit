@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { animalFor, spriteOf } from "../../lib/animals";
 
 /** Piezas visuales compartidas: avatar por hash, skeletons con shimmer, estados vacíos con ilustración SVG. */
 
@@ -12,16 +13,29 @@ export function hue(s: string): number {
   return h;
 }
 
-export function Avatar({ name, email, size = 20 }: { name: string; email?: string; size?: number }) {
-  const h = hue(email || name);
+/** Contenido SVG (viewBox 0 0 16 16) del animal pixel-art de un autor. */
+export function AnimalArt({ name, email }: { name: string; email?: string }) {
+  const a = animalFor(name, email);
+  const sp = spriteOf(a);
   return (
-    <span
-      className="inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white ring-1 ring-white/10"
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.45), background: `linear-gradient(135deg, hsl(${h} 55% 46%), hsl(${(h + 40) % 360} 50% 32%))` }}
-      title={email ? `${name} <${email}>` : name}
+    <>
+      <rect width={16} height={16} fill={a.bg} />
+      <image href={sp.href} x={sp.x} y={sp.y} width={sp.w} height={sp.h} preserveAspectRatio="none" style={{ imageRendering: "pixelated" }} />
+    </>
+  );
+}
+
+/** Avatar de autor: animal pixel-art (cobaya, gato, podenco, pastor alemán…) en círculo, como las fotos de GitKraken. */
+export function Avatar({ name, email, size = 20, round = true }: { name: string; email?: string; size?: number; round?: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 16 16" width={size} height={size}
+      className={`shrink-0 ${round ? "rounded-full" : "rounded-md"}`}
+      role="img" aria-label={name}
     >
-      {initials(name)}
-    </span>
+      <title>{email ? `${name} <${email}>` : name}</title>
+      <AnimalArt name={name} email={email} />
+    </svg>
   );
 }
 

@@ -29,7 +29,7 @@ export function StatusBar() {
   const busy = (tab?.busy ?? 0) > 0;
   const zbtn = "flex h-4 w-4 items-center justify-center rounded text-gray-400 hover:bg-elev hover:text-gray-100";
   return (
-    <div className="flex h-[var(--h-status)] shrink-0 items-center gap-3 border-t border-line bg-panel px-3 text-[11px] text-gray-400">
+    <div className="flex h-[var(--h-status)] shrink-0 items-center gap-3 border-t border-line bg-panel px-3 text-[13px] text-gray-400">
       {tab && (
         <>
           <span className="flex items-center gap-1 font-mono text-gray-300" title={st?.upstream ?? "sin upstream"}>

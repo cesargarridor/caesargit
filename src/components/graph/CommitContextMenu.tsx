@@ -273,7 +273,7 @@ export function ColorPicker({ x, y, name, current, onClose }: { x: number; y: nu
   }, [onClose]);
   return (
     <div ref={ref} className="fixed z-[70] rounded-md border border-line bg-elev p-2 shadow-pop animate-pop-in" style={{ left: Math.min(x, window.innerWidth - 190), top: Math.min(y, window.innerHeight - 110) }}>
-      <div className="mb-1.5 truncate text-[10px] uppercase tracking-wide text-gray-500">Color de {name}</div>
+      <div className="mb-1.5 truncate text-[12px] uppercase tracking-wide text-gray-500">Color de {name}</div>
       <div className="grid grid-cols-5 gap-1.5">
         {Array.from({ length: LANE_COUNT }, (_, i) => (
           <button
@@ -284,7 +284,7 @@ export function ColorPicker({ x, y, name, current, onClose }: { x: number; y: nu
           />
         ))}
       </div>
-      <button className="mt-2 w-full rounded border border-line py-0.5 text-[11px] text-gray-300 hover:bg-panel" onClick={() => { st().setBranchColor(name, null); onClose(); }}>
+      <button className="mt-2 w-full rounded border border-line py-0.5 text-[13px] text-gray-300 hover:bg-panel" onClick={() => { st().setBranchColor(name, null); onClose(); }}>
         Restablecer
       </button>
     </div>

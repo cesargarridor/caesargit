@@ -162,7 +162,7 @@ export default function CommitBox({ staged, unstaged, conflictCount }: Props) {
           placeholder="Summary"
           className="w-full rounded border border-line bg-app px-2 py-1.5 pr-14 text-xs text-gray-100 outline-none focus:border-amber"
         />
-        <span className={`pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 font-mono text-[10px] ${sumColor}`}>{sumLen}/72</span>
+        <span className={`pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 font-mono text-[12px] ${sumColor}`}>{sumLen}/72</span>
       </div>
       <textarea
         value={desc}
@@ -172,7 +172,7 @@ export default function CommitBox({ staged, unstaged, conflictCount }: Props) {
         className="w-full resize-none rounded border border-line bg-app px-2 py-1.5 text-xs text-gray-100 outline-none focus:border-amber"
       />
       {desc.split("\n").some((l) => l.length > 72) && (
-        <div className="text-[10px] text-amber">Hay líneas de más de 72 caracteres en la descripción.</div>
+        <div className="text-[12px] text-amber">Hay líneas de más de 72 caracteres en la descripción.</div>
       )}
       <div className="flex items-center gap-3">
         <label className="flex cursor-pointer items-center gap-2 text-xs text-gray-400">
@@ -180,12 +180,12 @@ export default function CommitBox({ staged, unstaged, conflictCount }: Props) {
           <FileClock size={12} /> Amend
         </label>
         {template && (
-          <button onClick={() => { setSummary(template.summary); setDesc(template.description); }} className="text-[11px] text-gray-400 hover:text-amber" title="Insertar la plantilla commit.template">
+          <button onClick={() => { setSummary(template.summary); setDesc(template.description); }} className="text-[13px] text-gray-400 hover:text-amber" title="Insertar la plantilla commit.template">
             Plantilla
           </button>
         )}
         <span className="flex-1" />
-        <button onClick={() => setOpts((o) => !o)} className="flex items-center gap-1 text-[11px] text-gray-400 hover:text-amber">
+        <button onClick={() => setOpts((o) => !o)} className="flex items-center gap-1 text-[13px] text-gray-400 hover:text-amber">
           {opts ? <ChevronDown size={11} /> : <ChevronRight size={11} />} Opciones
           {(signoff || noVerify || sign || coAuthors.length > 0) && <span className="h-1.5 w-1.5 rounded-full bg-amber" />}
         </button>
@@ -205,7 +205,7 @@ export default function CommitBox({ staged, unstaged, conflictCount }: Props) {
           {coAuthors.length > 0 && (
             <div className="flex flex-wrap gap-1">
               {coAuthors.map((c) => (
-                <span key={c} className="flex items-center gap-1 rounded border border-line bg-panel px-1.5 py-0.5 text-[10px]">
+                <span key={c} className="flex items-center gap-1 rounded border border-line bg-panel px-1.5 py-0.5 text-[12px]">
                   {c}
                   <button onClick={() => setCoAuthors(coAuthors.filter((x) => x !== c))} className="text-gray-500 hover:text-git-deleted"><X size={10} /></button>
                 </span>

@@ -16,6 +16,8 @@ const isEditable = (t: EventTarget | null) => {
   return !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable || !!el.closest?.(".cm-editor"));
 };
 
+const normPath = (p: string) => p.split("\\").join("/").replace("//?/", "").replace(/\/+$/, "").toLowerCase();
+
 export function useGitEvents(): void {
   useEffect(() => {
     const timers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -27,17 +29,38 @@ export function useGitEvents(): void {
 
     // repo-changed: máx. 1 refresh cada 400 ms por repo, con trailing
     keep(listen<{ repoPath: string }>("repo-changed", (ev) => {
-      const tab = useRepoStore.getState().tabs.find((t) => t.info.path === ev.payload.repoPath);
+      const tab = useRepoStore.getState().tabs.find((t) => normPath(t.info.path) === normPath(ev.payload.repoPath));
       if (!tab) return;
       const id = tab.info.id;
       if (timers.has(id)) return;
-      const wait = Math.max(0, 400 - (Date.now() - (last.get(id) ?? 0)));
+      const wait = Math.max(0, 120 - (Date.now() - (last.get(id) ?? 0)));
       timers.set(id, setTimeout(() => {
         timers.delete(id);
         last.set(id, Date.now());
         void useRepoStore.getState().refresh(id);
       }, wait));
     }));
+
+    // respaldo: sondeo ligero (huella de git status + mtime de archivos) cada 1 s y al volver a la ventana; si cambió, refresca todo
+    const sig = new Map<string, string>();
+    let polling = false;
+    const poll = async () => {
+      if (polling || document.hidden) return;
+      const st = useRepoStore.getState();
+      const t = st.tabs.find((x) => x.info.id === st.activeId);
+      if (!t || t.busy > 0 || t.loading) return;
+      polling = true;
+      try {
+        const key = await invoke<string>("status_fingerprint", { repoPath: t.info.path });
+        const prev = sig.get(t.info.id);
+        sig.set(t.info.id, key);
+        if (prev !== undefined && prev !== key) void useRepoStore.getState().refresh(t.info.id, { light: true });
+      } catch { /* silencioso */ }
+      polling = false;
+    };
+    const pollTimer = setInterval(() => void poll(), 1000);
+    const onFocus = () => { void poll(); };
+    window.addEventListener("focus", onFocus);
 
     // progreso de operaciones largas (clone...) -> barra de la StatusBar
     let progressTimer: ReturnType<typeof setTimeout> | undefined;
@@ -157,6 +180,8 @@ export function useGitEvents(): void {
       timers.forEach(clearTimeout);
       clearTimeout(progressTimer);
       clearInterval(autoFetch);
+      clearInterval(pollTimer);
+      window.removeEventListener("focus", onFocus);
       window.removeEventListener("keydown", onKey);
     };
   }, []);

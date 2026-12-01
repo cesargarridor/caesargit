@@ -123,7 +123,7 @@ export function DragDropLayer() {
     <>
       {active?.started && (
         <div
-          className="pointer-events-none fixed z-[60] flex items-center gap-1 rounded-full border border-amber bg-elev px-2 py-0.5 text-[11px] text-gray-100 shadow-pop"
+          className="pointer-events-none fixed z-[60] flex items-center gap-1 rounded-full border border-amber bg-elev px-2 py-0.5 text-[13px] text-gray-100 shadow-pop"
           style={{ left: active.x + 12, top: active.y + 8 }}
         >
           <GitBranch size={11} />{active.src.name}
@@ -203,7 +203,7 @@ function DropPopover({ pop, onClose }: { pop: PopState; onClose: () => void }) {
       className="fixed z-[70] min-w-[250px] rounded-md border border-line bg-elev py-1 text-xs shadow-2xl animate-pop-in"
       onContextMenu={(e) => e.preventDefault()}
     >
-      <div className="px-3 pb-1 pt-0.5 font-mono text-[10px] uppercase tracking-wide text-gray-500">{A} → {B}</div>
+      <div className="px-3 pb-1 pt-0.5 font-mono text-[12px] uppercase tracking-wide text-gray-500">{A} → {B}</div>
       <div className="mb-1 h-px bg-line" />
       {opts.map((o, i) => (
         <button

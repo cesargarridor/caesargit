@@ -189,7 +189,7 @@ export function SearchBar() {
         <option value="">Todos los autores</option>
         {authors.map((a) => <option key={a.email + a.name} value={a.email}>{a.name} ({a.count})</option>)}
       </select>
-      <span className="min-w-[44px] text-center font-mono text-[11px] text-gray-400">
+      <span className="min-w-[44px] text-center font-mono text-[13px] text-gray-400">
         {s.searching ? "…" : n ? `${s.current + 1}/${n}` : s.query || s.since || s.until ? "0" : ""}
       </span>
       <button className="rounded p-1 text-gray-400 hover:bg-line hover:text-amber disabled:opacity-40" disabled={!n} title="Anterior (Shift+Enter)" onClick={() => void goTo(s.current - 1, s.matches)}><ChevronUp size={14} /></button>
@@ -197,7 +197,7 @@ export function SearchBar() {
       <button
         disabled={!filterable}
         title={filterable ? "Filtrar el grafo con esta búsqueda" : "Este tipo de búsqueda no filtra el grafo"}
-        className={`flex items-center gap-1 rounded px-1.5 py-1 text-[11px] disabled:opacity-40 ${s.filterOn && filterable ? "bg-amber text-onacc" : "text-gray-400 hover:bg-line hover:text-amber"}`}
+        className={`flex items-center gap-1 rounded px-1.5 py-1 text-[13px] disabled:opacity-40 ${s.filterOn && filterable ? "bg-amber text-onacc" : "text-gray-400 hover:bg-line hover:text-amber"}`}
         onClick={() => {
           if (s.filterOn) clearOwnFilter();
           s.set({ filterOn: !s.filterOn });

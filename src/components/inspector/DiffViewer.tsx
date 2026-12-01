@@ -178,14 +178,16 @@ export default function DiffViewer(props: Props) {
     });
     const orig: string[] = [];
     const mod: string[] = [];
+    const origNums: string[] = [];
+    const modNums: string[] = [];
     diff.hunks.forEach((h, hi) => {
-      if (hi > 0) { orig.push("⋯"); mod.push("⋯"); }
+      if (hi > 0) { orig.push("⋯"); mod.push("⋯"); origNums.push("⋯"); modNums.push("⋯"); }
       for (const l of h.lines) {
-        if (l.kind !== "add") orig.push(l.content);
-        if (l.kind !== "del") mod.push(l.content);
+        if (l.kind !== "add") { orig.push(l.content); origNums.push(String(l.oldNo ?? "")); }
+        if (l.kind !== "del") { mod.push(l.content); modNums.push(String(l.newNo ?? "")); }
       }
     });
-    return { text: lines.join("\n"), refs, nums, starts, orig: orig.join("\n"), mod: mod.join("\n") };
+    return { text: lines.join("\n"), refs, nums, starts, orig: orig.join("\n"), mod: mod.join("\n"), origNums, modNums };
   }, [diff]);
   hunkStarts.current = built.starts;
 
@@ -210,11 +212,11 @@ export default function DiffViewer(props: Props) {
     if (mode === "split") {
       const mv = new MergeView({
         parent: el,
-        a: { doc: built.orig, extensions: [...base, lineNumbers()] },
-        b: { doc: built.mod, extensions: [...base, lineNumbers()] },
+        a: { doc: built.orig, extensions: [...base, lineNumbers({ formatNumber: (n) => built.origNums[n - 1] ?? String(n) })] },
+        b: { doc: built.mod, extensions: [...base, lineNumbers({ formatNumber: (n) => built.modNums[n - 1] ?? String(n) })] },
         highlightChanges: true,
         gutter: true,
-        collapseUnchanged: { margin: 3, minSize: 4 },
+        collapseUnchanged: { margin: 4, minSize: 8 },
       });
       mergeRef.current = mv;
       setTotal(getChunks(mv.b.state)?.chunks.length ?? 0);
@@ -227,8 +229,8 @@ export default function DiffViewer(props: Props) {
         state: EditorState.create({
           doc: built.mod,
           extensions: [
-            ...base, lineNumbers(),
-            unifiedMergeView({ original: built.orig, mergeControls: false, highlightChanges: true, gutter: true, collapseUnchanged: { margin: 3, minSize: 4 } }),
+            ...base, lineNumbers({ formatNumber: (n) => built.modNums[n - 1] ?? String(n) }),
+            unifiedMergeView({ original: built.orig, mergeControls: false, highlightChanges: true, gutter: true, collapseUnchanged: { margin: 4, minSize: 8 } }),
           ],
         }),
       });

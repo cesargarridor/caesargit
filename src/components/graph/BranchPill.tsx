@@ -74,7 +74,7 @@ export function BranchPill({ pill, lane, custom, onContext, onHover }: PillProps
       onClick={(e) => e.stopPropagation()}
       onContextMenu={(e) => { if (onContext) { e.preventDefault(); e.stopPropagation(); onContext(e, pill); } }}
       onMouseEnter={() => onHover?.(true)} onMouseLeave={() => onHover?.(false)}
-      className={`inline-flex min-w-0 max-w-full shrink items-center gap-1 rounded-[10px] border px-1.5 py-px font-mono text-[11px] leading-4 transition-shadow data-[drop-hot]:ring-2 data-[drop-hot]:ring-amber ${draggable ? "cursor-grab active:cursor-grabbing" : ""} ${pill.head ? "font-semibold" : ""}`}
+      className={`inline-flex min-w-0 max-w-full shrink items-center gap-1 rounded-[10px] border px-1.5 py-px font-mono text-[13px] leading-4 transition-shadow data-[drop-hot]:ring-2 data-[drop-hot]:ring-amber ${draggable ? "cursor-grab active:cursor-grabbing" : ""} ${pill.head ? "font-semibold" : ""}`}
       style={style}
     >
       {pill.head && <Check size={11} strokeWidth={3} className="shrink-0" />}
@@ -110,7 +110,7 @@ export function PillGroup({
       <BranchPill pill={first} lane={lane} custom={custom(first)} onContext={onContext} onHover={(on) => onHoverLane(on ? lane : null)} />
       {rest.length > 0 && (
         <span
-          className="shrink-0 cursor-default rounded-[10px] bg-elev px-1.5 font-mono text-[10px] leading-4 text-gray-400 ring-1 ring-line"
+          className="shrink-0 cursor-default rounded-[10px] bg-elev px-1.5 font-mono text-[12px] leading-4 text-gray-400 ring-1 ring-line"
           onMouseEnter={(e) => { const r = e.currentTarget.getBoundingClientRect(); setTip({ x: r.left, y: r.bottom + 4 }); }}
           onMouseLeave={() => setTip(null)}
         >

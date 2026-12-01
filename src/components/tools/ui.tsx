@@ -45,9 +45,9 @@ export const inputCls =
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="block space-y-1">
-      <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">{label}</span>
+      <span className="text-[12px] font-semibold uppercase tracking-wider text-gray-500">{label}</span>
       {children}
-      {hint && <span className="block text-[11px] text-gray-500">{hint}</span>}
+      {hint && <span className="block text-[13px] text-gray-500">{hint}</span>}
     </label>
   );
 }
@@ -73,7 +73,7 @@ export function Btn({
     : "border border-line text-gray-200 hover:bg-line";
   return (
     <button title={title} disabled={disabled || busy} onClick={onClick}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-md transition active:scale-[.97] disabled:opacity-40 ${small ? "px-2 py-1 text-[11px]" : "px-3 py-1.5 text-xs"} ${v}`}>
+      className={`inline-flex items-center justify-center gap-1.5 rounded-md transition active:scale-[.97] disabled:opacity-40 ${small ? "px-2 py-1 text-[13px]" : "px-3 py-1.5 text-xs"} ${v}`}>
       {busy && <Loader2 size={12} className="animate-spin" />}
       {children}
     </button>
@@ -81,7 +81,7 @@ export function Btn({
 }
 
 export function SectionTitle({ children }: { children: ReactNode }) {
-  return <h3 className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">{children}</h3>;
+  return <h3 className="text-[12px] font-semibold uppercase tracking-wider text-gray-500">{children}</h3>;
 }
 
 export function Spinner({ label }: { label?: string }) {

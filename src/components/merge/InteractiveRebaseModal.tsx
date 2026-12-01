@@ -187,13 +187,13 @@ export default function InteractiveRebaseModal({ baseSha, onClose }: Props) {
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-gray-200" title={p.subject}>{p.subject}</div>
-                  <div className="truncate font-mono text-[10px] text-gray-500">
+                  <div className="truncate font-mono text-[12px] text-gray-500">
                     {p.shas.map((s) => s.slice(0, 7)).join(" + ")}{p.flags.length ? ` · ${p.flags.join(" ")}` : ""}
                   </div>
                 </div>
               </div>
             ))}
-            <div className="px-3 py-2 text-[10px] text-gray-500">↑ más nuevo · base {baseSha.slice(0, 7)} ↓</div>
+            <div className="px-3 py-2 text-[12px] text-gray-500">↑ más nuevo · base {baseSha.slice(0, 7)} ↓</div>
           </div>
         </div>
       </div>

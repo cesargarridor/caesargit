@@ -66,11 +66,11 @@ export default function SubmodulesModal({ onClose }: ToolProps) {
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <span className="font-semibold text-gray-100">{s.path}</span>
-                <span className={`rounded px-1.5 py-0.5 text-[10px] ${STATUS[s.status].cls}`}>{STATUS[s.status].label}</span>
-                <span className="font-mono text-[11px] text-gray-500">{shortSha(s.sha)}</span>
-                {s.branch && <span className="text-[11px] text-gray-400">{s.branch}</span>}
+                <span className={`rounded px-1.5 py-0.5 text-[12px] ${STATUS[s.status].cls}`}>{STATUS[s.status].label}</span>
+                <span className="font-mono text-[13px] text-gray-500">{shortSha(s.sha)}</span>
+                {s.branch && <span className="text-[13px] text-gray-400">{s.branch}</span>}
               </div>
-              <div className="truncate font-mono text-[11px] text-gray-400" title={s.url}>{s.url}</div>
+              <div className="truncate font-mono text-[13px] text-gray-400" title={s.url}>{s.url}</div>
             </div>
             {s.status === "uninitialized"
               ? <Btn small onClick={() => doit(`i:${s.path}`, "submodule_init", { path: s.path })} busy={busy === `i:${s.path}`}>Init</Btn>

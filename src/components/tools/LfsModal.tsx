@@ -56,13 +56,13 @@ export default function LfsModal({ onClose }: ToolProps) {
               <Btn small onClick={() => doit("prune", "lfs_prune", {}, true)} busy={busy === "prune"}>Prune</Btn>
             </div>
           </div>
-          {out && <pre className="max-h-28 overflow-auto whitespace-pre-wrap rounded-md border border-line bg-app p-2 font-mono text-[11px] text-gray-300 animate-fade-in">{out}</pre>}
+          {out && <pre className="max-h-28 overflow-auto whitespace-pre-wrap rounded-md border border-line bg-app p-2 font-mono text-[13px] text-gray-300 animate-fade-in">{out}</pre>}
 
           <SectionTitle>Patrones seguidos</SectionTitle>
           {st.data.patterns.length === 0 && <Empty>Ningún patrón.</Empty>}
           <div className="flex flex-wrap gap-1.5">
             {st.data.patterns.map((p) => (
-              <span key={p.pattern} className="group flex items-center gap-1 rounded-full border border-line bg-panel py-0.5 pl-2.5 pr-1 font-mono text-[11px] transition hover:border-amber/50" title={p.source}>
+              <span key={p.pattern} className="group flex items-center gap-1 rounded-full border border-line bg-panel py-0.5 pl-2.5 pr-1 font-mono text-[13px] transition hover:border-amber/50" title={p.source}>
                 {p.pattern}
                 <button onClick={() => untrack(p.pattern)} className="rounded-full p-0.5 text-gray-500 hover:text-git-deleted"><X size={11} /></button>
               </span>
@@ -80,8 +80,8 @@ export default function LfsModal({ onClose }: ToolProps) {
             {st.data.files.map((f) => (
               <div key={f.path} className="flex items-center gap-2 border-b border-line/60 px-3 py-1 last:border-0">
                 <span className="min-w-0 flex-1 truncate">{f.path}</span>
-                <span className="font-mono text-[10px] text-gray-500">{f.oid.slice(0, 10)}</span>
-                <span className={`rounded px-1.5 text-[10px] ${f.downloaded ? "bg-git-added/15 text-git-added" : "bg-line text-gray-400"}`}>{f.downloaded ? "descargado" : "puntero"}</span>
+                <span className="font-mono text-[12px] text-gray-500">{f.oid.slice(0, 10)}</span>
+                <span className={`rounded px-1.5 text-[12px] ${f.downloaded ? "bg-git-added/15 text-git-added" : "bg-line text-gray-400"}`}>{f.downloaded ? "descargado" : "puntero"}</span>
               </div>
             ))}
           </div>
@@ -92,7 +92,7 @@ export default function LfsModal({ onClose }: ToolProps) {
             <div key={l.id} className="flex items-center gap-2 rounded-md border border-line bg-panel px-3 py-1.5">
               <Lock size={12} className="text-git-modified" />
               <span className="min-w-0 flex-1 truncate">{l.path}</span>
-              <span className="text-[11px] text-gray-500">{l.owner}</span>
+              <span className="text-[13px] text-gray-500">{l.owner}</span>
               <Btn small onClick={() => unlock(l)} busy={busy === `ul:${l.id}`}><Unlock size={11} /> Unlock</Btn>
             </div>
           ))}

@@ -3,7 +3,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useRepoStore, isFilterActive, type RepoTab } from "../../store/useRepoStore";
 import { normalizeColumns } from "../../store/useGraphPrefs";
 import type { GraphColumn, GraphRow } from "../../types/git";
-import { GraphSkeleton, EmptyState, Avatar } from "../layout/Visuals";
+import { GraphSkeleton, EmptyState } from "../layout/Visuals";
 import { GraphCell, LANE_W, ROW_H, type LaneMap } from "./GraphCell";
 import { ColumnHeader, colStyle } from "./ColumnHeader";
 import { BranchPill, PillGroup, groupRefs, type PillModel } from "./BranchPill";
@@ -132,7 +132,6 @@ const Row = memo(function Row(p: RowProps) {
               <div key="author" style={{ ...colStyle(col), ...dim }} className="flex min-w-0 items-center gap-1.5 overflow-hidden px-2">
                 {!r.isWip && (
                   <>
-                    <Avatar name={c.authorName} email={c.authorEmail} size={16} />
                     <span className="truncate text-gray-400" title={`${c.authorName} <${c.authorEmail}>`}>
                       {p.scope === "author" ? highlight(c.authorName, p.query) : c.authorName}
                     </span>
@@ -142,7 +141,7 @@ const Row = memo(function Row(p: RowProps) {
             );
           case "date":
             return (
-              <div key="date" style={{ ...colStyle(col), ...dim }} className="overflow-hidden px-2 text-[11px] text-gray-500" title={r.isWip ? "" : new Date(c.authorDate * 1000).toLocaleString()}>
+              <div key="date" style={{ ...colStyle(col), ...dim }} className="overflow-hidden px-2 text-[13px] text-gray-500" title={r.isWip ? "" : new Date(c.authorDate * 1000).toLocaleString()}>
                 {r.isWip ? "" : relTime(c.authorDate)}
               </div>
             );
@@ -151,7 +150,7 @@ const Row = memo(function Row(p: RowProps) {
               <div key="sha" style={{ ...colStyle(col), ...dim }} className="overflow-hidden px-1">
                 {!r.isWip && (
                   <button
-                    className="rounded px-1 font-mono text-[11px] text-gray-400 hover:bg-line hover:text-amber" title="Copiar SHA"
+                    className="rounded px-1 font-mono text-[13px] text-gray-400 hover:bg-line hover:text-amber" title="Copiar SHA"
                     onClick={(e) => { e.stopPropagation(); void navigator.clipboard.writeText(c.sha); st().toast(`SHA ${c.shortSha} copiado`, "info"); }}
                   >
                     {p.scope === "sha" ? highlight(c.sha.slice(0, 7), p.query) : c.sha.slice(0, 7)}

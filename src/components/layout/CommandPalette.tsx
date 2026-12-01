@@ -116,7 +116,7 @@ export function CommandPalette() {
           {items.map((it, i) => (
             <div key={it.id} ref={(el) => { if (el && i === sel) el.scrollIntoView({ block: "nearest" }); }}>
               {(i === 0 || items[i - 1].group !== it.group) && (
-                <div className="px-4 pb-0.5 pt-2 text-[10px] uppercase tracking-wide text-gray-500">{it.group}</div>
+                <div className="px-4 pb-0.5 pt-2 text-[12px] uppercase tracking-wide text-gray-500">{it.group}</div>
               )}
               <button
                 className={`flex w-full items-center gap-2.5 px-4 py-1.5 text-left text-xs ${i === sel ? "bg-amber/15 text-gray-50" : "text-gray-300"}`}
@@ -124,7 +124,7 @@ export function CommandPalette() {
               >
                 <span className="text-amber">{it.icon}</span>
                 <span className="truncate">{it.label}</span>
-                {it.hint && <span className="ml-auto shrink-0 font-mono text-[10px] text-gray-500">{it.hint}</span>}
+                {it.hint && <span className="ml-auto shrink-0 font-mono text-[12px] text-gray-500">{it.hint}</span>}
               </button>
             </div>
           ))}

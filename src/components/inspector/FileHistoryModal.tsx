@@ -92,7 +92,7 @@ export function FileHistoryModal({ path, onClose }: { path: string; onClose: () 
                 <div key={c.sha} onClick={() => setSel(i)}
                   className={`cursor-pointer border-b border-line/50 px-3 py-1.5 text-xs hover:bg-panel ${sel === i ? "bg-panel shadow-glow" : ""}`}>
                   <div className="truncate text-gray-200">{c.subject}</div>
-                  <div className="flex items-center gap-2 text-[11px] text-gray-500">
+                  <div className="flex items-center gap-2 text-[13px] text-gray-500">
                     <button className="font-mono text-amber hover:underline" title="Ir al commit" onClick={(e) => { e.stopPropagation(); goto(c.sha); }}>{c.shortSha}</button>
                     <span className="min-w-0 flex-1 truncate">{c.authorName}</span>
                     <span>{new Date(c.authorDate * 1000).toLocaleDateString()}</span>

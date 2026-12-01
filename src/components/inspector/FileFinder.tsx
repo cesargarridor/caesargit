@@ -70,7 +70,7 @@ export default function FileFinder({ suggestions }: { suggestions: string[] }) {
                 <div key={p} onMouseEnter={() => setIdx(i)} onClick={() => choose(p, false)}
                   className={`flex cursor-pointer items-center gap-2 px-3 py-1 font-mono text-xs ${i === idx ? "bg-panel text-amber" : "text-gray-300"}`}>
                   <History size={12} /> <span className="min-w-0 flex-1 truncate">{p}</span>
-                  <button className="rounded border border-line px-1.5 text-[10px] text-gray-400 hover:text-amber" onClick={(e) => { e.stopPropagation(); choose(p, true); }}>Blame</button>
+                  <button className="rounded border border-line px-1.5 text-[12px] text-gray-400 hover:text-amber" onClick={(e) => { e.stopPropagation(); choose(p, true); }}>Blame</button>
                 </div>
               ))}
             </div>

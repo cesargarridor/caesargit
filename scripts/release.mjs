@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 // Publica una versión nueva: rama release/vX.Y.Z -> commit con el cambio de versión -> merge a master -> tag -> push.
-// macOS se compila antes en este Mac (scripts/mac-build.mjs). El tag dispara el workflow "Release" de GitHub Actions,
-// que compila Windows y Linux, espera los archivos de macOS y publica en GitHub Releases (de ahí las recogen las apps instaladas con actualización automática).
+// El tag dispara el workflow "Release" de GitHub Actions, que compila Windows, Linux y macOS (universal) y publica en GitHub Releases (de ahí las recogen las apps instaladas con actualización automática).
 //
 // Uso:  node scripts/release.mjs "mensaje del cambio" [patch|minor|major|X.Y.Z] [--no-push]
 import { execFileSync } from "node:child_process";
@@ -75,8 +74,6 @@ try {
 
   git("add", "-A");
   git("commit", "-m", `${tag}: ${message}`);
-  // Norma: macOS se compila PRIMERO en este Mac (nunca el .dmg en GitHub). Si falla, no se llega a hacer merge ni push.
-  if (!noPush) execFileSync("node", ["scripts/mac-build.mjs", "build", tag], { stdio: "inherit" });
   git("switch", "master");
   git("merge", "--no-ff", branch, "-m", `Merge ${branch}`);
   git("tag", "-a", tag, "-m", `CaesarGit ${tag}`);
@@ -90,11 +87,5 @@ if (noPush) {
   console.log(`\n${tag} creada en local (sin push). Para publicar: git push origin master ${tag}`);
 } else {
   git("push", "origin", "master", tag);
-  console.log(`\n${tag} publicada. GitHub Actions está compilando Windows y Linux: https://github.com/cesargarridor/caesargit/actions`);
-  try {
-    execFileSync("node", ["scripts/mac-build.mjs", "upload", tag], { stdio: "inherit" });
-  } catch {
-    console.error(`\nLos archivos de macOS NO se subieron. La Release no se publicará hasta que los subas: node scripts/mac-build.mjs upload ${tag}`);
-    process.exit(1);
-  }
+  console.log(`\n${tag} publicada. GitHub Actions está compilando Windows, Linux y macOS: https://github.com/cesargarridor/caesargit/actions`);
 }

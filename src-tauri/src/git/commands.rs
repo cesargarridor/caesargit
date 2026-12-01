@@ -179,6 +179,23 @@ pub async fn get_status(repo_path: String) -> Result<RepoStatus> {
     status_of(&r).await
 }
 
+/// Huella barata del estado del working tree: estado de git + mtime/tamaño de cada archivo cambiado.
+/// Cambia al editar el contenido de un archivo que ya figuraba como modificado.
+#[tauri::command]
+pub async fn status_fingerprint(repo_path: String) -> Result<String> {
+    let r = root(&repo_path).await?;
+    let st = status_of(&r).await?;
+    let mut out = format!("{:?}|{:?}|{}", st.head_sha, st.operation, st.files.len());
+    for f in &st.files {
+        out.push_str(&format!(";{}{}{}", f.path, f.index, f.worktree));
+        if let Ok(m) = std::fs::metadata(r.join(&f.path)) {
+            let t = m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis()).unwrap_or(0);
+            out.push_str(&format!(":{}:{}", t, m.len()));
+        }
+    }
+    Ok(out)
+}
+
 // ---------------------------------------------------------------- grafo
 
 #[tauri::command]

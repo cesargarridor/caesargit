@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, GitMerge, Maximize2, Minimize2, Minus, MoreHorizontal, Plus, RotateCcw } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, GitMerge, Minus, MoreHorizontal, Plus, RotateCcw } from "lucide-react";
 import { useRepoStore } from "../../store/useRepoStore";
-import type { DiffFile, FileChange, HunkAction } from "../../types/git";
-import DiffViewer from "./DiffViewer";
+import { useCenterDiff } from "../../store/useCenterDiff";
+import type { FileChange } from "../../types/git";
 import CommitBox from "./CommitBox";
 import FileFinder from "./FileFinder";
 import { FileHistoryModal } from "./FileHistoryModal";
 import { ContextMenu, useContextMenu, type MenuItem } from "./ContextMenu";
 import { FileList, ViewToggle, orderedFiles } from "./FileTree";
-import { baseName, copyText, diffArgs, extOf, inEditable, statusColor, useDiffPrefs } from "./fileUtils";
+import { baseName, copyText, extOf, inEditable, useDiffPrefs } from "./fileUtils";
+import { StatusIcon } from "./StatusIcon";
 
 export { statusColor } from "./fileUtils";
 
@@ -82,34 +83,37 @@ function FileRow({ f, staged, selected, active, depth, tree, onClick, onToggle, 
     <div
       onClick={onClick}
       onContextMenu={onMenu}
-      style={tree ? { paddingLeft: 8 + depth * 12 } : undefined}
-      className={`group relative flex cursor-pointer select-none items-center gap-2 py-[3px] pr-2 text-xs hover:bg-elev ${tree ? "" : "pl-2"} ${selected ? "bg-amber/15" : ""} ${active ? "shadow-glow" : ""}`}
+      style={tree ? { paddingLeft: 12 + depth * 14 } : undefined}
+      className={`group relative flex cursor-pointer select-none items-center gap-2.5 py-[7px] pr-2 text-[15px] hover:bg-elev ${tree ? "" : "pl-3"} ${selected || active ? "bg-amber/20" : ""} ${active ? "shadow-[inset_3px_0_0_rgb(var(--c-accent))]" : ""}`}
     >
-      <span className={`w-3 shrink-0 text-center font-mono font-bold ${statusColor(ch)}`}>{ch === " " ? "·" : ch}</span>
-      <span className="min-w-0 flex-1 truncate" title={f.path}>
-        {!tree && <span className="text-gray-500">{dir}</span>}
-        <span className="text-gray-200">{name}</span>
+      <StatusIcon status={ch === " " ? "M" : ch} />
+      <span className="flex min-w-0 flex-1 items-baseline" title={f.path}>
+        {!tree && dir && <span className="min-w-0 truncate text-gray-400">{dir}</span>}
+        <span className="shrink-0 font-medium text-gray-50">{name}</span>
       </span>
-      <span className="hidden shrink-0 items-center gap-0.5 group-hover:flex">
-        <button title={staged ? "Unstage" : "Stage"} onClick={(e) => { e.stopPropagation(); onToggle(); }} className="rounded p-0.5 text-gray-400 hover:text-amber">
-          {staged ? <Minus size={13} /> : <Plus size={13} />}
+      {onDiscard && (
+        <button title="Descartar cambios" onClick={(e) => { e.stopPropagation(); onDiscard(); }} className="hidden shrink-0 rounded p-1 text-gray-400 hover:bg-line hover:text-git-deleted group-hover:block">
+          <RotateCcw size={15} />
         </button>
-        {onDiscard && (
-          <button title="Discard" onClick={(e) => { e.stopPropagation(); onDiscard(); }} className="rounded p-0.5 text-gray-400 hover:text-git-deleted">
-            <RotateCcw size={13} />
-          </button>
-        )}
-        <button title="Más" onClick={onMenu} className="rounded p-0.5 text-gray-400 hover:text-amber">
-          <MoreHorizontal size={13} />
-        </button>
-      </span>
+      )}
+      <button title="Más" onClick={onMenu} className="hidden shrink-0 rounded p-1 text-gray-400 hover:bg-line hover:text-amber group-hover:block">
+        <MoreHorizontal size={15} />
+      </button>
+      <button
+        onClick={(e) => { e.stopPropagation(); onToggle(); }}
+        title={staged ? "Quitar del stage (U)" : "Añadir al stage (S)"}
+        className={`shrink-0 rounded border px-2.5 py-0.5 text-[13px] font-semibold ${staged
+          ? "border-git-modified/70 bg-git-modified/20 text-git-modified hover:bg-git-modified hover:text-onacc"
+          : "border-git-added/70 bg-git-added/20 text-git-added hover:bg-git-added hover:text-white"}`}>
+        {staged ? "Unstage File" : "Stage File"}
+      </button>
     </div>
   );
 }
 
 function SectionHeader(props: { title: string; count: number; children?: React.ReactNode }) {
   return (
-    <div className="sticky top-0 z-10 flex items-center gap-2 border-y border-line bg-panel px-2 py-1 text-[11px] font-semibold tracking-wide text-gray-400">
+    <div className="sticky top-0 z-10 flex items-center gap-2 border-y border-line bg-panel px-3 py-2 text-[15px] font-semibold tracking-wide text-gray-100">
       <span>{props.title} ({props.count})</span>
       <span className="flex-1" />
       {props.children}
@@ -127,7 +131,6 @@ type MenuTarget = { f: FileChange; staged: boolean };
 export default function WipPanel() {
   const tab = useRepoStore((s) => s.tabs.find((t) => t.info.id === s.activeId) ?? null);
   const act = useRepoStore((s) => s.act);
-  const run = useRepoStore((s) => s.run);
   const ask = useRepoStore((s) => s.ask);
   const confirm = useRepoStore((s) => s.confirm);
   const setModal = useRepoStore((s) => s.setModal);
@@ -143,36 +146,27 @@ export default function WipPanel() {
   const uOrder = useMemo(() => orderedFiles(unstaged, fileView), [unstaged, fileView]);
   const sOrder = useMemo(() => orderedFiles(staged, fileView), [staged, fileView]);
 
-  const [sel, setSel] = useState<{ path: string; staged: boolean } | null>(null);
   const [multi, setMulti] = useState<Set<string>>(new Set());
   const anchor = useRef<string | null>(null);
-  const [diff, setDiff] = useState<DiffFile | null>(null);
-  const [big, setBig] = useState(false);
   const [history, setHistory] = useState<string | null>(null);
+  // el diff se muestra en el centro; aquí solo guardamos qué archivo está activo
+  const target = useCenterDiff((s) => s.target);
+  const openDiff = useCenterDiff((s) => s.open);
+  const closeDiff = useCenterDiff((s) => s.close);
+  const repoId = tab?.info.id ?? "";
+  const sel = target && target.kind === "wip" && target.repoId === repoId ? { path: target.path, staged: target.staged } : null;
+  const setSel = (v: { path: string; staged: boolean } | null) => {
+    if (v) openDiff({ repoId, kind: "wip", path: v.path, staged: v.staged });
+    else closeDiff();
+  };
 
-  // limpiar selección de archivos que ya no existen en su lista
+  // limpiar selección múltiple de archivos que ya no existen en su lista
   useEffect(() => {
     setMulti((m) => {
       const next = new Set([...m].filter((k) => (k.startsWith("s:") ? staged : unstaged).some((f) => f.path === k.slice(2))));
       return next.size === m.size ? m : next;
     });
-    if (!sel) return;
-    const list = sel.staged ? staged : unstaged;
-    if (!list.some((f) => f.path === sel.path)) { setSel(null); setDiff(null); }
-  }, [sel, staged, unstaged]);
-
-  const status = tab?.status;
-  const hasTab = tab !== null;
-  useEffect(() => {
-    if (!sel || !hasTab) return;
-    let live = true;
-    run<DiffFile>("get_file_diff", { path: sel.path, staged: sel.staged, ...diffArgs(prefs) })
-      .then((d) => { if (live) setDiff(d); })
-      .catch(() => { if (live) setDiff(null); });
-    return () => { live = false; };
-    // status cambia tras cada operación: recarga el diff
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sel, prefs.ignoreWhitespace, prefs.context, prefs.wordDiff, status, run, hasTab]);
+  }, [staged, unstaged]);
 
   /* ---------- acciones ---------- */
   const doStage = (paths: string[]) => act("stage_paths", { paths });
@@ -331,45 +325,7 @@ export default function WipPanel() {
     return items;
   };
 
-  const onHunk = useCallback(
-    async (hunkIndex: number, action: HunkAction) => {
-      if (!sel) return;
-      if (action === "discard") {
-        const ok = await confirm({ title: "Descartar hunk", message: "Se perderán los cambios de este bloque.", confirmLabel: "Descartar", danger: true });
-        if (!ok) return;
-      }
-      await act("apply_hunk", { path: sel.path, staged: sel.staged, hunkIndex, action, ignoreWhitespace: prefs.ignoreWhitespace });
-    },
-    [sel, prefs.ignoreWhitespace, act, confirm],
-  );
-  const onLines = useCallback(
-    async (hunkIndex: number, lineIndices: number[], action: "stage" | "unstage") => {
-      if (!sel) return;
-      await act("apply_lines", { path: sel.path, hunkIndex, lineIndices, action });
-    },
-    [sel, act],
-  );
-
   if (!tab) return <div className="p-4 text-sm text-gray-500">Sin repositorio activo.</div>;
-
-  const diffPane = sel && diff && (
-    <div className={big ? "fixed inset-4 z-50 flex flex-col rounded-lg border border-line bg-app shadow-2xl animate-pop-in" : "flex h-[45%] min-h-[160px] flex-col border-t border-line"}>
-      <div className="flex shrink-0 items-center justify-end gap-1 bg-panel px-2 py-0.5">
-        <button title={big ? "Reducir" : "Ampliar"} onClick={() => setBig((b) => !b)} className="rounded p-1 text-gray-400 hover:text-amber">
-          {big ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
-        </button>
-      </div>
-      <div className="min-h-0 flex-1">
-        <DiffViewer
-          diff={diff}
-          context={sel.staged ? "staged" : "unstaged"}
-          onClose={() => { setSel(null); setDiff(null); setBig(false); setMulti(new Set()); }}
-          onHunkAction={onHunk}
-          onLinesAction={onLines}
-        />
-      </div>
-    </div>
-  );
 
   const renderRow = (f: FileChange, isStaged: boolean, ctx: { depth: number; tree: boolean }) => (
     <FileRow
@@ -386,19 +342,19 @@ export default function WipPanel() {
 
   const untrackedCount = unstaged.filter(isUntracked).length;
   const hasBulk = multi.size > 1;
-  const miniBtn = "rounded border border-line px-1.5 py-0.5 text-[10px] font-normal text-gray-300 hover:border-amber hover:text-amber";
+  const miniBtn = "rounded border border-line px-1.5 py-0.5 text-[12px] font-normal text-gray-300 hover:border-amber hover:text-amber";
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-panel text-gray-200">
       <OperationBanner />
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex shrink-0 items-center gap-2 border-b border-line px-2 py-1">
-          <span className="text-[11px] text-gray-500">{files.length} cambio{files.length === 1 ? "" : "s"}</span>
+          <span className="text-[13px] text-gray-500">{files.length} cambio{files.length === 1 ? "" : "s"}</span>
           <span className="flex-1" />
           <ViewToggle />
         </div>
         {hasBulk && (
-          <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-line bg-amber/10 px-2 py-1 text-[11px]">
+          <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-line bg-amber/10 px-2 py-1 text-[13px]">
             <span className="mr-1 text-amber">{selCount} seleccionados</span>
             {selected.u.length > 0 && <button className={miniBtn} onClick={() => void doStage(selected.u.map((f) => f.path))}>Stage {selected.u.length}</button>}
             {selected.s.length > 0 && <button className={miniBtn} onClick={() => void doUnstage(selected.s.map((f) => f.path))}>Unstage {selected.s.length}</button>}
@@ -419,7 +375,7 @@ export default function WipPanel() {
                   <span className="flex h-3 w-3 shrink-0 animate-pulse items-center justify-center rounded-full bg-git-conflict" />
                   <AlertTriangle size={12} className="shrink-0 text-git-conflict" />
                   <span className="min-w-0 flex-1 truncate text-gray-200" title={f.path}>{f.path}</span>
-                  <span className="text-[10px] text-git-conflict">{f.index}{f.worktree} Resolver</span>
+                  <span className="text-[12px] text-git-conflict">{f.index}{f.worktree} Resolver</span>
                 </div>
               ))}
             </>
@@ -430,7 +386,7 @@ export default function WipPanel() {
             {unstaged.length > 0 && (
               <>
                 <button onClick={() => void discardAll()} className={`${miniBtn} hover:!border-git-deleted hover:!text-git-deleted`}>Discard all</button>
-                <button onClick={() => void doStage(unstaged.map((f) => f.path))} className="rounded bg-git-added px-2 py-0.5 text-[10px] font-semibold text-white hover:opacity-90">Stage all changes</button>
+                <button onClick={() => void doStage(unstaged.map((f) => f.path))} className="rounded border border-git-added/70 bg-git-added/25 px-3 py-1 text-[13px] font-semibold text-git-added hover:bg-git-added hover:text-white">Stage All Changes</button>
               </>
             )}
           </SectionHeader>
@@ -450,9 +406,7 @@ export default function WipPanel() {
             )} />
         </div>
 
-        {!big && diffPane}
       </div>
-      {big && diffPane}
 
       <CommitBox staged={staged} unstaged={unstaged} conflictCount={conflicted.length} />
 

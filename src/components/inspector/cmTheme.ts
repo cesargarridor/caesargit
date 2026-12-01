@@ -32,11 +32,19 @@ export function useEditorDark(): boolean {
   return dark;
 }
 
+/* colores del diff de GitKraken Dark */
+const GK_ADD = "#2f5a31";
+const GK_DEL = "#5d2c30";
+const GK_ADD_GUTTER = "#3a6b3d";
+const GK_DEL_GUTTER = "#6e3237";
+const GK_ADD_WORD = "#3b7a3f";
+const GK_DEL_WORD = "#7d3a40";
+
 /** Tema CodeMirror basado en las variables CSS del tema; `dark` sigue al tema real. */
 export function graphiteTheme(dark: boolean): Extension {
   return EditorView.theme(
     {
-      "&": { backgroundColor: cv("app"), color: cv("text"), fontSize: "12px", height: "100%" },
+      "&": { backgroundColor: cv("app"), color: cv("text"), fontSize: "13.5px", height: "100%" },
       ".cm-scroller": {
         fontFamily: '"JetBrains Mono","Fira Code",ui-monospace,monospace',
         fontVariantLigatures: "contextual",
@@ -45,25 +53,34 @@ export function graphiteTheme(dark: boolean): Extension {
       ".cm-content": { caretColor: cv("accent") },
       ".cm-cursor": { borderLeftColor: cv("accent") },
       "&.cm-focused": { outline: "none" },
-      ".cm-gutters": { backgroundColor: cv("panel"), color: cv("gray-500"), border: "none", borderRight: `1px solid ${cv("line")}` },
-      ".cm-activeLine": { backgroundColor: cv("accent", 0.06) },
+            ".cm-activeLine": { backgroundColor: cv("accent", 0.06) },
       ".cm-activeLineGutter": { backgroundColor: cv("accent", 0.1) },
       ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": { backgroundColor: cv("accent", 0.22) + " !important" },
-      ".cm-changedLine": { backgroundColor: cv("git-added", 0.1) },
-      ".cm-deletedChunk": { backgroundColor: cv("git-deleted", 0.1) },
-      ".cm-changedText": { backgroundColor: cv("git-added", 0.28) },
-      ".cm-deletedChunk .cm-deletedText": { backgroundColor: cv("git-deleted", 0.3) },
-      ".cm-merge-a .cm-changedLine, .cm-merge-a .cm-deletedLine": { backgroundColor: cv("git-deleted", 0.1) },
-      ".cm-merge-b .cm-changedLine, .cm-merge-b .cm-insertedLine": { backgroundColor: cv("git-added", 0.1) },
+      /* Diff estilo GitKraken: bloques de color SÓLIDO (sin degradados, rayas ni franjas por palabra) */
+      ".cm-changedLine, .cm-insertedLine, .cm-inlineChangedLine": { backgroundColor: GK_ADD + " !important" },
+      ".cm-deletedChunk, .cm-deletedLine": { backgroundColor: GK_DEL + " !important" },
+      ".cm-merge-a .cm-changedLine, .cm-merge-a .cm-deletedLine": { backgroundColor: GK_DEL + " !important" },
+      ".cm-merge-b .cm-changedLine, .cm-merge-b .cm-insertedLine": { backgroundColor: GK_ADD + " !important" },
+      ".cm-changedText, .cm-deletedChunk .cm-deletedText, .cm-merge-a .cm-changedText, .cm-merge-b .cm-changedText": { background: "none !important" },
+      ".cm-merge-b .cm-deletedText": { background: "none !important" },
+      ".cm-changedLineGutter, .cm-deletedLineGutter, .cm-insertedLineGutter, .cm-inlineChangedLineGutter": { background: "transparent !important" },
+      ".cm-merge-a .cm-gutterElement.cm-changedLineGutter, .cm-merge-a .cm-gutterElement.cm-deletedLineGutter": { backgroundColor: GK_DEL_GUTTER + " !important", color: "#f3d6d8" },
+      ".cm-merge-b .cm-gutterElement.cm-changedLineGutter, .cm-merge-b .cm-gutterElement.cm-insertedLineGutter": { backgroundColor: GK_ADD_GUTTER + " !important", color: "#d8f0d9" },
+      ".cm-mergeView": { width: "100%" },
+      ".cm-mergeViewEditors": { width: "100%" },
+      ".cm-mergeViewEditor": { minWidth: "0" },
+      ".cm-mergeSpacer": { background: "repeating-linear-gradient(135deg, transparent 0 5px, rgb(255 255 255 / .07) 5px 6px)" },
+      ".cm-gutters": { backgroundColor: cv("panel"), color: cv("gray-400"), border: "none", borderRight: `1px solid ${cv("line")}`, minWidth: "56px" },
+      ".cm-lineNumbers .cm-gutterElement": { padding: "0 10px 0 8px", minWidth: "44px" },
       ".cm-collapsedLines": { backgroundColor: cv("elev"), color: cv("gray-400") },
-      ".cm-d-add": { backgroundColor: cv("git-added", 0.12) },
-      ".cm-d-del": { backgroundColor: cv("git-deleted", 0.12) },
-      ".cm-w-add": { backgroundColor: cv("git-added", 0.38), borderRadius: "2px" },
-      ".cm-w-del": { backgroundColor: cv("git-deleted", 0.38), borderRadius: "2px" },
+      ".cm-d-add": { backgroundColor: GK_ADD },
+      ".cm-d-del": { backgroundColor: GK_DEL },
+      ".cm-w-add": { backgroundColor: GK_ADD_WORD, borderRadius: "2px" },
+      ".cm-w-del": { backgroundColor: GK_DEL_WORD, borderRadius: "2px" },
       ".cm-d-hunk": { backgroundColor: cv("elev"), color: cv("accent"), borderTop: `1px solid ${cv("line")}` },
       ".cm-d-sel": { boxShadow: `inset 2px 0 0 ${cv("accent")}` },
       ".cm-d-cur": { outline: `1px solid ${cv("accent", 0.5)}`, outlineOffset: "-1px" },
-      ".cm-ln": { minWidth: "34px", textAlign: "right", padding: "0 4px", fontSize: "10px" },
+      ".cm-ln": { minWidth: "34px", textAlign: "right", padding: "0 6px", fontSize: "11.5px" },
       ".cm-pick": { cursor: "pointer", width: "14px", textAlign: "center", color: cv("gray-500") },
       ".cm-pick.on": { color: cv("accent") },
       ".cm-hunk-btns button": {
