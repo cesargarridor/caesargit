@@ -246,6 +246,15 @@ function loadSession(): { paths: string[]; active: string | null } {
   }
 }
 
+function newTab(info: RepoInfo): RepoTab {
+  return {
+    info, status: null, rows: [], nextCursor: null, total: null, branches: [], tags: [],
+    stashes: [], selection: null, modal: null, loading: true, loadingMore: false, busy: 0, net: 0, syncing: 0,
+    undo: emptyUndo(), worktrees: [], submodules: [], remotes: [], graphFilter: emptyFilter(),
+    selectedCommits: [], repoPrefs: getRepoPrefs(info.path), lastFetch: null,
+  };
+}
+
 let toastSeq = 0;
 const autoSelected = new Set<string>();
 const refreshTokens = new Map<string, number>();
@@ -318,12 +327,7 @@ export const useRepoStore = create<RepoState>((set, get) => {
           set({ newTabOpen: false });
           return;
         }
-        const tab: RepoTab = {
-          info, status: null, rows: [], nextCursor: null, total: null, branches: [], tags: [],
-          stashes: [], selection: null, modal: null, loading: true, loadingMore: false, busy: 0, net: 0, syncing: 0,
-          undo: emptyUndo(), worktrees: [], submodules: [], remotes: [], graphFilter: emptyFilter(),
-          selectedCommits: [], repoPrefs: getRepoPrefs(info.path), lastFetch: null,
-        };
+        const tab = newTab(info);
         set((s) => ({ tabs: [...s.tabs, tab], activeId: info.id, newTabOpen: false, ...mirrorOf(tab) }));
         rememberRecent(info.path);
         invoke("watch_repo", { repoPath: info.path }).catch((e) => pushToast(toAppError(e).message));
@@ -352,7 +356,23 @@ export const useRepoStore = create<RepoState>((set, get) => {
       if (sessionRestored) return;
       sessionRestored = true;
       const saved = loadSession();
-      for (const p of saved.paths) await get().openRepo(p, false, true);
+      // Todas las pestañas a la vez y en su orden: se resuelven en paralelo y se añaden de una vez; después cada repo carga su
+      // grafo también en paralelo (antes se abrían de una en una).
+      const infos = await Promise.all(saved.paths.map((p) => invoke<RepoInfo>("open_repo", { path: p }).then((i) => ({ p, i }), (e) => ({ p, e }))));
+      const opened = infos.flatMap((r) => ("i" in r ? [r.i] : []));
+      const uniq = opened.filter((i, k) => opened.findIndex((x) => x.id === i.id) === k && !get().tabs.some((t) => t.info.id === i.id));
+      if (uniq.length > 0) {
+        const fresh = uniq.map(newTab);
+        const first = (saved.active ? fresh.find((t) => samePath(t.info.path, saved.active as string)) : undefined) ?? fresh[0];
+        set((s) => ({ tabs: [...s.tabs, ...fresh], activeId: first.info.id, newTabOpen: false, ...mirrorOf(first) }));
+        for (const t of fresh) {
+          rememberRecent(t.info.path);
+          invoke("watch_repo", { repoPath: t.info.path }).catch((e) => pushToast(toAppError(e).message));
+        }
+        await Promise.all(fresh.map((t) => get().refresh(t.info.id)));
+      }
+      // los que no se pudieron abrir sin preguntar (repos nuevos con comandos propios) siguen el camino normal, con su aviso
+      for (const r of infos) if ("e" in r && toAppError(r.e).code === "untrusted_repo") await get().openRepo(r.p, false, true);
       const t = saved.active ? get().tabs.find((x) => samePath(x.info.path, saved.active as string)) : undefined;
       if (t) get().setActive(t.info.id);
     },

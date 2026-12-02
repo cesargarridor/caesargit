@@ -140,7 +140,12 @@ export default function WipPanel() {
   const fileView = prefs.fileView;
   const ctxMenu = useContextMenu<MenuTarget>();
 
-  const files = tab?.status?.files ?? [];
+  // Orden alfabético por ruta: git lista primero lo versionado y al final lo nuevo, y un archivo saltaba de sitio al pasar de
+  // una lista a otra. Con un orden fijo cae directamente donde se va a quedar.
+  const files = useMemo(
+    () => [...(tab?.status?.files ?? [])].sort((a, b) => a.path.localeCompare(b.path, undefined, { sensitivity: "base", numeric: true })),
+    [tab?.status?.files],
+  );
   const repoPath = tab?.info.path ?? "";
   const conflicted = useMemo(() => files.filter((f) => f.conflicted), [files]);
   const unstaged = useMemo(() => files.filter((f) => f.unstaged && !f.conflicted), [files]);
