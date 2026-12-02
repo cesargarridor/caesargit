@@ -1,7 +1,6 @@
 # Normas de releases (CaesarGit)
 
-- **Todo (Windows, Linux y macOS universal) se compila en GitHub Actions** al subir el tag `vX.Y.Z` (`node scripts/release.mjs "notas" [patch|minor|major]`).
-  El `.dmg` sale sin firmar salvo que existan los secretos `APPLE_*` del repo.
+- **GitHub Actions compila solo Windows y Linux** al subir el tag `vX.Y.Z` (`node scripts/release.mjs "notas" [patch|minor|major|X.Y.Z]`). **macOS NO se compila en Actions ni en local hasta nuevo aviso del usuario** (`scripts/mac-build.mjs` solo si él lo pide).
 - Antes de lanzar, pedir confirmación al usuario (publicar es una acción externa).
 - Nunca poner a Claude como Co-Authored-By en commits ni PRs.
 - Nunca subir un `.dmg` sin firma/notarizar (Gatekeeper avisaría): `scripts/mac-build.mjs` lo impide salvo `--unsigned`.
