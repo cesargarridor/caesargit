@@ -118,8 +118,8 @@ struct Handoff {
     trusted: Vec<StoreEntry>,
 }
 
-/// Validez del traspaso: el reinicio de una actualización tarda segundos.
-const HANDOFF_TTL: u64 = 10 * 60;
+/// Validez del traspaso: se guarda antes de descargar, así que cubre descarga + instalación + reinicio.
+const HANDOFF_TTL: u64 = 30 * 60;
 
 fn now_secs() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
@@ -130,7 +130,7 @@ fn handoff_path() -> Option<PathBuf> {
 }
 
 /// Antes de reiniciar para actualizar: guarda las aceptaciones de esta sesión (repos abiertos que el usuario aceptó «solo esta
-/// vez») para que la app nueva reabra las pestañas sin preguntar otra vez. Solo vale 10 minutos y se borra al leerlo.
+/// vez») para que la app nueva reabra las pestañas sin preguntar otra vez. Solo vale 30 minutos y se borra al leerlo.
 /// Seguridad: se guarda la huella (hooks/filtros/config peligrosa) con que se aceptó; si el repo cambió entre tanto, la huella
 /// ya no coincide y se vuelve a preguntar como siempre.
 pub fn save_session_handoff() {

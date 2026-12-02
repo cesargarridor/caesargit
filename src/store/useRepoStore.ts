@@ -65,7 +65,11 @@ export interface DialogState {
 }
 export interface Toast { id: number; kind: "error" | "info"; text: string }
 /** Respuesta a «¿Confías en este repositorio?»: sí y no volver a preguntar / sí solo esta vez / no. */
-export type TrustChoice = "always" | "once" | "no";
+export type TrustChoice = "always" | "once" | "no" | "always-all" | "once-all" | "no-all";
+/** Al abrir varios repos a la vez: qué repo se pregunta y cuántos hay pendientes. */
+export type TrustCtx = { name: string; index: number; total: number };
+/** Respuesta «a todos» recordada para el resto de repos del mismo lote. */
+export type TrustBatch = { total: number; pos: number; decision: "always" | "once" | "no" | null };
 
 interface RepoState {
   tabs: RepoTab[];
@@ -117,12 +121,14 @@ interface RepoState {
   setRepoPrefs: (patch: Partial<RepoPrefs>) => void;
 
   activeTab: () => RepoTab | null;
-  openRepo: (path: string, asked?: boolean, quiet?: boolean) => Promise<void>;
+  openRepo: (path: string, asked?: boolean, quiet?: boolean, batch?: TrustBatch) => Promise<void>;
   /** Reabre las pestañas que había abiertas al cerrar la app (también tras actualizar). */
   restoreSession: () => Promise<void>;
+  /** Abre varios repositorios a la vez (en paralelo, en el orden dado). */
+  openRepos: (paths: string[], opts?: { quiet?: boolean; active?: string | null }) => Promise<void>;
   /** pregunta de confianza al abrir un repo (null = ninguna) */
-  trustAsk: { message: string; resolve: (v: TrustChoice) => void } | null;
-  askTrust: (message: string) => Promise<TrustChoice>;
+  trustAsk: { message: string; ctx?: TrustCtx; resolve: (v: TrustChoice) => void } | null;
+  askTrust: (message: string, ctx?: TrustCtx) => Promise<TrustChoice>;
   answerTrust: (v: TrustChoice) => void;
   pickAndOpen: () => Promise<void>;
   closeTab: (id: string) => Promise<void>;
@@ -307,10 +313,10 @@ export const useRepoStore = create<RepoState>((set, get) => {
     activeTab: activeOf,
 
     trustAsk: null,
-    askTrust: (message) => new Promise<TrustChoice>((resolve) => {
+    askTrust: (message, ctx) => new Promise<TrustChoice>((resolve) => {
       // si ya había una pregunta abierta, se responde «No» a la anterior
       get().trustAsk?.resolve("no");
-      set({ trustAsk: { message, resolve } });
+      set({ trustAsk: { message, ctx, resolve } });
     }),
     answerTrust: (v) => {
       const a = get().trustAsk;
@@ -318,7 +324,7 @@ export const useRepoStore = create<RepoState>((set, get) => {
       a?.resolve(v);
     },
 
-    openRepo: async (path, asked = false, quiet = false) => {
+    openRepo: async (path, asked = false, quiet = false, batch) => {
       try {
         const info = await invoke<RepoInfo>("open_repo", { path });
         const existing = get().tabs.find((t) => t.info.id === info.id);
@@ -337,7 +343,17 @@ export const useRepoStore = create<RepoState>((set, get) => {
         // Al abrir un repo que el usuario no ha aceptado SIEMPRE se pregunta (con o sin comandos propios): Sí y no volver a
         // preguntar / Sí, solo esta vez / No. `asked` evita preguntar dos veces seguidas por el mismo intento.
         if (err.code === "untrusted_repo" && !asked) {
-          const choice = await get().askTrust(err.message);
+          // Varios repos a la vez: tras un «a todos» el resto del lote se resuelve sin volver a preguntar (cada repo conserva su
+          // propia huella de seguridad: si cambia, vuelve a preguntar).
+          let choice: "always" | "once" | "no";
+          if (batch?.decision) {
+            choice = batch.decision;
+          } else {
+            const name = path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+            const picked = await get().askTrust(err.message, batch ? { name, index: ++batch.pos, total: batch.total } : undefined);
+            choice = picked.replace("-all", "") as "always" | "once" | "no";
+            if (batch && picked.endsWith("-all")) batch.decision = choice;
+          }
           if (choice === "no") return;
           try {
             await invoke("trust_repo", { path, remember: choice === "always" });
@@ -356,14 +372,20 @@ export const useRepoStore = create<RepoState>((set, get) => {
       if (sessionRestored) return;
       sessionRestored = true;
       const saved = loadSession();
+      await get().openRepos(saved.paths, { quiet: true, active: saved.active });
+    },
+
+    openRepos: async (paths, opts) => {
+      const quiet = opts?.quiet ?? false;
       // Todas las pestañas a la vez y en su orden: se resuelven en paralelo y se añaden de una vez; después cada repo carga su
       // grafo también en paralelo (antes se abrían de una en una).
-      const infos = await Promise.all(saved.paths.map((p) => invoke<RepoInfo>("open_repo", { path: p }).then((i) => ({ p, i }), (e) => ({ p, e }))));
+      const infos = await Promise.all(paths.map((p) => invoke<RepoInfo>("open_repo", { path: p }).then((i) => ({ p, i }), (e) => ({ p, e }))));
       const opened = infos.flatMap((r) => ("i" in r ? [r.i] : []));
       const uniq = opened.filter((i, k) => opened.findIndex((x) => x.id === i.id) === k && !get().tabs.some((t) => t.info.id === i.id));
+      const activePath = opts?.active ?? paths[0] ?? null;
       if (uniq.length > 0) {
         const fresh = uniq.map(newTab);
-        const first = (saved.active ? fresh.find((t) => samePath(t.info.path, saved.active as string)) : undefined) ?? fresh[0];
+        const first = (activePath ? fresh.find((t) => samePath(t.info.path, activePath)) : undefined) ?? fresh[0];
         set((s) => ({ tabs: [...s.tabs, ...fresh], activeId: first.info.id, newTabOpen: false, ...mirrorOf(first) }));
         for (const t of fresh) {
           rememberRecent(t.info.path);
@@ -371,15 +393,25 @@ export const useRepoStore = create<RepoState>((set, get) => {
         }
         await Promise.all(fresh.map((t) => get().refresh(t.info.id)));
       }
-      // los que no se pudieron abrir sin preguntar (repos nuevos con comandos propios) siguen el camino normal, con su aviso
-      for (const r of infos) if ("e" in r && toAppError(r.e).code === "untrusted_repo") await get().openRepo(r.p, false, true);
-      const t = saved.active ? get().tabs.find((x) => samePath(x.info.path, saved.active as string)) : undefined;
+      // los que no se pudieron abrir sin preguntar (repos nuevos con comandos propios) siguen el camino normal, con su aviso;
+      // el resto de fallos se muestran salvo al restaurar la sesión
+      const pending = infos.filter((r) => "e" in r && toAppError(r.e).code === "untrusted_repo").length;
+      const batch: TrustBatch | undefined = pending > 1 ? { total: pending, pos: 0, decision: null } : undefined;
+      for (const r of infos) {
+        if (!("e" in r)) continue;
+        if (toAppError(r.e).code === "untrusted_repo") await get().openRepo(r.p, false, quiet, batch);
+        else if (!quiet) pushToast(toAppError(r.e).message);
+      }
+      const t = activePath ? get().tabs.find((x) => samePath(x.info.path, activePath)) : undefined;
       if (t) get().setActive(t.info.id);
     },
 
     pickAndOpen: async () => {
-      const picked = await openDialog({ directory: true, multiple: false, title: tx("Abrir repositorio") });
-      if (typeof picked === "string") await get().openRepo(picked);
+      // Se pueden elegir varias carpetas a la vez (Ctrl/Mayús) y se abren todas juntas.
+      const picked = await openDialog({ directory: true, multiple: true, title: tx("Abrir repositorios") });
+      const list = Array.isArray(picked) ? picked : typeof picked === "string" ? [picked] : [];
+      if (list.length === 1) await get().openRepo(list[0]);
+      else if (list.length > 1) await get().openRepos(list);
     },
 
     closeTab: async (id) => {
