@@ -111,3 +111,6 @@ input:focus-visible {
 .cobaya-heart { animation: cobaya-heart 1.1s ease-out forwards; }
 .cobaya-say { animation: cobaya-say .15s ease-out; }
 @media (prefers-reduced-motion: reduce) { .cobaya-purr, .cobaya-hop { animation: none; } }
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
