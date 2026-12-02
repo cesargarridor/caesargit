@@ -175,6 +175,17 @@ export function buildPillMenu(tab: RepoTab, pill: PillModel, row: GraphRow, open
     } });
   } else {
     if (pill.local) {
+      // Pull / Push / Set upstream de CUALQUIER rama local, no solo de la actual (como en GitKraken).
+      const bi = tab.branches.find((b) => !b.isRemote && b.name === pill.label);
+      const remoteNames = tab.remotes.map((r) => r.name);
+      const upRemote = (bi?.upstream && remoteNames.find((r) => bi.upstream!.startsWith(r + "/"))) || remoteNames[0] || "origin";
+      const remoteBranches = tab.branches.filter((b) => b.isRemote && !b.name.endsWith("/HEAD"));
+      items.push({ label: tx("Pull (fast-forward if possible)"), disabled: !bi?.upstream, onClick: () => (pill.head ? void gitActions.pull() : void st().act("fast_forward_branch", { name: pill.label })) });
+      items.push({ label: tx("Push"), onClick: () => (pill.head ? void gitActions.push(false)
+        : void st().act("push_branch", { remote: upRemote, local: pill.label, remoteBranch: bi?.upstream ? bi.upstream.slice(upRemote.length + 1) : pill.label, force: false })) });
+      items.push({ label: tx("Set upstream"), disabled: remoteBranches.length === 0,
+        children: remoteBranches.map((r) => ({ label: r.name, checked: bi?.upstream === r.name, onClick: () => void st().act("set_upstream", { branch: pill.label, remoteBranch: r.name }) })) });
+      items.push({ sep: true });
       items.push({ label: tx("Checkout"), disabled: pill.head, onClick: () => void gitActions.checkout(pill.label) });
     } else {
       items.push({ label: tx("Checkout (tracking)"), onClick: () => void st().act("checkout_remote_branch", { remoteBranch: pill.remotes[0] }) });

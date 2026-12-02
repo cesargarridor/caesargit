@@ -515,6 +515,7 @@
  "Prefijo support": "Support-Präfix",
  "Preparando la descarga…": "Download wird vorbereitet …",
  "Primer commit": "Erster Commit",
+ "Pull (fast-forward if possible)": "Pull (Fast-Forward, wenn möglich)",
  "Pull con autostash (rebase)": "Pull mit Autostash (Rebase)",
  "Pull into current": "In aktuellen Branch pullen",
  "Pull por defecto": "Standard-Pull",

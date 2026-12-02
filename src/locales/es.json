@@ -131,6 +131,7 @@
  "Pop stash": "Aplicar y quitar stash",
  "Prune": "Limpiar",
  "Pull": "Bajar",
+ "Pull (fast-forward if possible)": "Pull (fast-forward si es posible)",
  "Pull ({0})": "Bajar ({0})",
  "Pull into current": "Bajar a la rama actual",
  "Push": "Subir",
