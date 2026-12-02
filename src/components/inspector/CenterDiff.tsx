@@ -103,7 +103,7 @@ export default function CenterDiff() {
         <button title={tx("Cerrar (Esc)")} onClick={close} className="rounded p-1 text-gray-400 hover:bg-elev hover:text-amber"><X size={16} /></button>
       </div>
       <div className="min-h-0 flex-1">
-        {loading && !diff ? <DiffSkeleton /> : diff ? (
+        {(loading && !diff) || (diff && diff.path !== t.path && loading) ? <DiffSkeleton /> : diff ? (
           <DiffViewer
             diff={diff}
             context={isWip ? (t.staged ? "staged" : "unstaged") : "commit"}

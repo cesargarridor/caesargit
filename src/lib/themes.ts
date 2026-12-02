@@ -21,8 +21,8 @@ export interface Theme {
 export const LANE_COUNT = 10;
 
 export const THEMES: Theme[] = [
-  { id: "gitkraken", name: "GitKraken Dark", dark: true, bg: "#22252B", panel: "#2D3139", elev: "#3A3F4A", line: "#474C58", text: "#F0F2F5", accent: "#4D88FF",
-    // Paleta oficial del tema «GitKraken Dark» (app__bg0, panel__bg0/1, graph-color-0..9, core colors).
+  { id: "caesargit", name: "CaesarGit", dark: true, bg: "#22252B", panel: "#2D3139", elev: "#3A3F4A", line: "#474C58", text: "#F0F2F5", accent: "#4D88FF",
+    // Tema por defecto de CaesarGit.
     git: ["#5CB85C", "#DE9B43", "#D9413D", "#4D88FF", "#C517B6"],
     lanes: ["#15A0BF", "#0669F7", "#8E00C2", "#C517B6", "#D90171", "#CD0101", "#F25D2E", "#F2CA33", "#7BD938", "#2ECE9D"] },
   { id: "auto", name: "Automático (sistema)", dark: true, bg: "#0D0E11", panel: "#13151A", elev: "#1A1D24", line: "#262A34", text: "#E5E7EB", accent: "#F59E0B",
@@ -53,15 +53,17 @@ export const THEMES: Theme[] = [
     git: ["#859900", "#b58900", "#dc322f", "#268bd2", "#d33682"], lanes: ["#268bd2", "#859900", "#b58900", "#6c71c4", "#dc322f", "#2aa198", "#cb4b16", "#d33682"] },
 ];
 
-export const DEFAULT_THEME = "gitkraken";
+export const DEFAULT_THEME = "caesargit";
+/** El tema por defecto se llamó «gitkraken» en versiones anteriores. */
+export const normalizeThemeId = (id: string) => (id === "gitkraken" ? DEFAULT_THEME : id);
 
 export const systemDark = (): boolean =>
   typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)").matches : true;
 
-/** «auto» elige GitKraken Dark (oscuro) o GitHub Light (claro) según el sistema. */
+/** «auto» elige CaesarGit (oscuro) o GitHub Light (claro) según el sistema. */
 export function resolveTheme(themeId: string): Theme {
-  const id = themeId === "auto" ? (systemDark() ? "gitkraken" : "github-light") : themeId;
-  return THEMES.find((x) => x.id === id) ?? THEMES.find((x) => x.id === "gitkraken")!;
+  const id = themeId === "auto" ? (systemDark() ? DEFAULT_THEME : "github-light") : normalizeThemeId(themeId);
+  return THEMES.find((x) => x.id === id) ?? THEMES.find((x) => x.id === DEFAULT_THEME)!;
 }
 
 export function useIsDarkTheme(themeId: string): boolean {
