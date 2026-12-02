@@ -122,13 +122,19 @@ function TrustDialog() {
         <p className="mb-3 text-xs leading-relaxed text-gray-400">
           {tx("Abrir un repositorio puede ejecutar código de sus autores (hooks, filtros…). Continúa solo si es tuyo o de alguien de confianza.")}
         </p>
+        {ask.ctx && (
+          <p className="mb-2 font-mono text-xs text-amber">{tx("Repositorio {0} de {1}: {2}", ask.ctx.index, ask.ctx.total, ask.ctx.name)}</p>
+        )}
         <div className="mb-4 max-h-40 overflow-auto whitespace-pre-line break-words rounded-md border border-line bg-app px-3 py-2 text-[12px] leading-relaxed text-gray-300">
           {ask.message}
         </div>
         <div className="flex flex-wrap justify-end gap-2">
-          <button autoFocus className={`${btn} text-gray-300 hover:bg-line`} onClick={() => answer("no")}>{tx("No")}</button>
-          <button className={`${btn} border border-line text-gray-100 hover:bg-line`} onClick={() => answer("once")}>{tx("Sí, solo esta vez")}</button>
-          <button className={`${btn} bg-amber text-onacc hover:bg-amber-hover`} onClick={() => answer("always")}>{tx("Sí, no volver a preguntar")}</button>
+          <button autoFocus className={`${btn} text-gray-300 hover:bg-line`} onClick={() => answer("no")}>{ask.ctx ? tx("No a este") : tx("No")}</button>
+          {ask.ctx && <button className={`${btn} text-gray-300 hover:bg-line`} onClick={() => answer("no-all")}>{tx("No a todos")}</button>}
+          <button className={`${btn} border border-line text-gray-100 hover:bg-line`} onClick={() => answer("once")}>{ask.ctx ? tx("Sí a este, solo esta vez") : tx("Sí, solo esta vez")}</button>
+          {ask.ctx && <button className={`${btn} border border-line text-gray-100 hover:bg-line`} onClick={() => answer("once-all")}>{tx("Sí a todos, solo esta vez")}</button>}
+          <button className={`${btn} ${ask.ctx ? "border border-line text-gray-100 hover:bg-line" : "bg-amber text-onacc hover:bg-amber-hover"}`} onClick={() => answer("always")}>{ask.ctx ? tx("Sí a este, no volver a preguntar") : tx("Sí, no volver a preguntar")}</button>
+          {ask.ctx && <button className={`${btn} bg-amber text-onacc hover:bg-amber-hover`} onClick={() => answer("always-all")}>{tx("Sí a todos, no volver a preguntar")}</button>}
         </div>
       </div>
     </div>

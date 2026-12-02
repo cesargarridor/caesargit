@@ -42,6 +42,10 @@ pub async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
         .map_err(|e| format!("No se pudo comprobar si hay actualizaciones: {e}"))?
         .ok_or_else(|| "Ya tienes la última versión.".to_string())?;
 
+    // Los repos aceptados «solo esta vez» se reabren sin preguntar en la app nueva (con la misma huella de seguridad). Se guarda
+    // ANTES de instalar: en Windows el instalador cierra la app y no se llega a `restart()`.
+    crate::security::repo_trust::save_session_handoff();
+
     let progress_app = app.clone();
     let mut downloaded: u64 = 0;
     update
@@ -58,7 +62,5 @@ pub async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
         .await
         .map_err(|e| format!("No se pudo instalar la actualización: {e}"))?;
 
-    // Los repos aceptados «solo esta vez» se reabren sin preguntar en la app nueva (con la misma huella de seguridad).
-    crate::security::repo_trust::save_session_handoff();
     app.restart()
 }
