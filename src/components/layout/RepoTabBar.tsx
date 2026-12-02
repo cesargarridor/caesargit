@@ -8,6 +8,8 @@ import { ContextMenu, type CtxItem } from "./ContextMenu";
 import { tx } from "../../lib/i18n";
 const IS_MAC = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform);
 
+const conflictsOf = (t: { status?: { files: { conflicted?: boolean }[] } | null }) => t.status?.files.filter((f) => f.conflicted).length ?? 0;
+
 /** Botón que alterna entre pestañas arriba y pestañas a la izquierda (ramas arriba). */
 export function LayoutToggle() {
   const layout = usePrefs((s) => s.tabsLayout);
@@ -17,7 +19,7 @@ export function LayoutToggle() {
     <button
       type="button" onClick={() => set({ tabsLayout: left ? "top" : "left" })}
       title={tx("Cambiar distribución de pestañas")} aria-label={tx("Cambiar distribución de pestañas")} aria-pressed={left}
-      className={`mb-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded border transition-colors ${left ? "border-amber/50 bg-amber/15 text-amber" : "border-line bg-elev text-gray-400 hover:text-gray-100"}`}
+      className={`flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded transition-colors ${left ? "bg-amber/15 text-amber" : "text-gray-400 hover:bg-elev hover:text-amber"}`}
     >
       <LayoutPanelLeft size={14} />
     </button>
@@ -27,9 +29,7 @@ export function LayoutToggle() {
 /** Franja superior fina en modo «pestañas a la izquierda»: zona de arrastre de la ventana + botón de distribución. */
 export function TopStrip() {
   return (
-    <div data-tauri-drag-region className={`flex h-[var(--h-tab)] shrink-0 items-end justify-end border-b border-line bg-app pr-2 ${IS_MAC ? "pl-[80px]" : "pl-2"}`}>
-      <LayoutToggle />
-    </div>
+    <div data-tauri-drag-region className={`flex h-[var(--h-tab)] shrink-0 select-none items-end justify-end border-b border-line bg-app pr-2 ${IS_MAC ? "pl-[80px]" : "pl-2"}`} />
   );
 }
 
@@ -38,6 +38,8 @@ export function RepoTabBar({ vertical = false }: { vertical?: boolean }) {
   const activeId = useRepoStore((s) => s.activeId);
   const newTabOpen = useRepoStore((s) => s.newTabOpen);
   const aliases = usePrefs((s) => s.aliases);
+  const vtabsWidth = usePrefs((s) => s.vtabsWidth);
+  const setPrefs = usePrefs((s) => s.set);
   const { setActive, closeTab, closeOthers, reorderTabs, renameTab, setNewTabOpen, toast, ask } = useRepoStore.getState();
   const [menu, setMenu] = useState<{ x: number; y: number; items: CtxItem[] } | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
@@ -69,13 +71,14 @@ export function RepoTabBar({ vertical = false }: { vertical?: boolean }) {
     const tabAt = (x: number, y: number) => document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-tab-id]")?.dataset.tabId ?? null;
     const move = (m: PointerEvent) => {
       if (!started && Math.abs((vertical ? m.clientY : m.clientX) - sx) < 5) return;
-      if (!started) { started = true; setDragId(id); }
+      if (!started) { started = true; setDragId(id); document.body.style.userSelect = "none"; window.getSelection()?.removeAllRanges(); }
       over = tabAt(m.clientX, m.clientY);
       setOverId(over);
     };
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      document.body.style.userSelect = "";
       if (started) {
         if (over && over !== id) reorderTabs(id, over);
         const swallow = (c: Event) => { c.stopPropagation(); c.preventDefault(); };
@@ -121,8 +124,21 @@ export function RepoTabBar({ vertical = false }: { vertical?: boolean }) {
 
   if (vertical) {
     return (
-      <aside className="flex w-[210px] shrink-0 flex-col gap-1 border-r border-line bg-panel p-2" role="tablist" aria-orientation="vertical">
-        <div className="no-scrollbar flex min-h-0 flex-col gap-1 overflow-y-auto">
+      <aside style={{ width: vtabsWidth }} className="relative flex select-none shrink-0 flex-col gap-1 border-r border-line bg-panel p-2" role="tablist" aria-orientation="vertical">
+        <div
+          role="separator" aria-orientation="vertical" aria-label={tx("Ancho de las pestañas")} title={tx("Arrastra para cambiar el ancho (doble clic: restablecer)")}
+          className="absolute inset-y-0 -right-1 z-10 w-2 cursor-col-resize hover:bg-amber/40"
+          onDoubleClick={() => setPrefs({ vtabsWidth: 210 })}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            const x0 = e.clientX, w0 = vtabsWidth;
+            const move = (m: PointerEvent) => setPrefs({ vtabsWidth: Math.min(480, Math.max(140, Math.round(w0 + m.clientX - x0))) });
+            const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+            window.addEventListener("pointermove", move);
+            window.addEventListener("pointerup", up);
+          }}
+        />
+        <div className="thin-scroll flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-1">
           {tabs.map((t) => {
             const active = t.info.id === activeId && !newTabOpen;
             const dirty = (t.status?.files.length ?? 0) > 0;
@@ -144,6 +160,7 @@ export function RepoTabBar({ vertical = false }: { vertical?: boolean }) {
                     <div className="flex items-center gap-1 truncate font-mono text-[12px] text-amber"><GitBranch size={10} className="shrink-0" /><span className="truncate">{t.status.branch}</span></div>
                   )}
                 </div>
+                {conflictsOf(t) > 0 && <span className="shrink-0 rounded-full bg-git-conflict px-1.5 font-mono text-[11px] text-white" title={tx("Conflictos")}>{conflictsOf(t)}</span>}
                 {dirty && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-git-modified" title={tx("Cambios sin commitear")} />}
                 <button
                   className={`shrink-0 rounded p-0.5 text-gray-500 hover:bg-line hover:text-gray-100 group-hover:opacity-100 ${active ? "opacity-100" : "opacity-0"}`}
@@ -167,7 +184,7 @@ export function RepoTabBar({ vertical = false }: { vertical?: boolean }) {
   }
 
   return (
-    <div data-tauri-drag-region className={`flex h-[var(--h-tab)] shrink-0 items-end gap-0.5 border-b border-line bg-app pr-2 ${IS_MAC ? "pl-[80px]" : "pl-2"}`}>
+    <div data-tauri-drag-region className={`flex h-[var(--h-tab)] shrink-0 select-none items-end gap-0.5 border-b border-line bg-app pr-2 ${IS_MAC ? "pl-[80px]" : "pl-2"}`}>
       <div ref={scroller} className="thin-scroll flex h-full min-w-0 items-end gap-0.5 overflow-x-auto overflow-y-hidden">
       {tabs.map((t) => {
         const active = t.info.id === activeId && !newTabOpen;
@@ -196,6 +213,7 @@ export function RepoTabBar({ vertical = false }: { vertical?: boolean }) {
                 <GitBranch size={10} className="shrink-0" /><span className="truncate">{t.status.branch}</span>
               </span>
             )}
+            {conflictsOf(t) > 0 && <span className="shrink-0 rounded-full bg-git-conflict px-1.5 font-mono text-[11px] text-white" title={tx("Conflictos")}>{conflictsOf(t)}</span>}
             {dirty && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-git-modified" title={tx("Cambios sin commitear")} />}
             <button
               className={`ml-auto shrink-0 rounded p-0.5 text-gray-500 hover:bg-line hover:text-gray-100 group-hover:opacity-100 ${active ? "opacity-100" : "opacity-0"}`}
@@ -220,8 +238,6 @@ export function RepoTabBar({ vertical = false }: { vertical?: boolean }) {
       >
         <Plus size={15} />
       </button>
-      <span className="flex-1" />
-      <LayoutToggle />
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
     </div>
   );

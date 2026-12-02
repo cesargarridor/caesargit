@@ -3,6 +3,8 @@ import { Archive, Check, Cloud, Monitor, Tag } from "lucide-react";
 import { laneColor } from "./GraphCell";
 import { beginRefDrag, dropAttrs } from "./DragDropLayer";
 import type { RefLabel } from "../../types/git";
+import { useRepoStore } from "../../store/useRepoStore";
+import { gitActions } from "../layout/ActionToolbar";
 
 export interface PillModel {
   key: string;
@@ -69,9 +71,16 @@ export function BranchPill({ pill, lane, custom, onContext, onHover }: PillProps
   return (
     <span
       {...dropProps}
-      title={tip}
+      title={tip + (pill.stash || pill.head ? "" : " (doble clic: checkout)")}
       onPointerDown={draggable ? (e) => beginRefDrag(e, pill.local ? { name: pill.label, kind: "local" } : { name: pill.remotes[0], kind: "remote", remote: remoteName(pill.remotes[0]) }) : undefined}
       onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => {
+        // doble clic en una etiqueta = checkout a esa rama (la remota crea/actualiza su rama local de seguimiento)
+        e.stopPropagation();
+        if (pill.stash || pill.head) return;
+        if (pill.local || pill.tag) void gitActions.checkout(pill.label);
+        else if (pill.remotes[0]) void useRepoStore.getState().act("checkout_remote_branch", { remoteBranch: pill.remotes[0] });
+      }}
       onContextMenu={(e) => { if (onContext) { e.preventDefault(); e.stopPropagation(); onContext(e, pill); } }}
       onMouseEnter={() => onHover?.(true)} onMouseLeave={() => onHover?.(false)}
       className={`inline-flex min-w-0 max-w-full shrink items-center gap-1 rounded-[10px] border px-1.5 py-px font-mono text-[13px] leading-4 transition-shadow data-[drop-hot]:ring-2 data-[drop-hot]:ring-amber ${draggable ? "cursor-grab active:cursor-grabbing" : ""} ${pill.head ? "font-semibold" : ""}`}

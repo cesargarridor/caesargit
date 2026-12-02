@@ -3,6 +3,7 @@ import { Archive, ChevronDown, ChevronRight, FileClock, Plus, X } from "lucide-r
 import { useRepoStore } from "../../store/useRepoStore";
 import { COMMIT_SHORTCUT_EVENT } from "../../hooks/useGitEvents";
 import type { FileChange } from "../../types/git";
+import { useDraftText } from "../../store/useCommitDraft";
 
 import { tx } from "../../lib/i18n";
 interface Props { staged: FileChange[]; unstaged: FileChange[]; conflictCount: number }
@@ -17,8 +18,7 @@ export default function CommitBox({ staged, unstaged, conflictCount }: Props) {
   const toast = useRepoStore((s) => s.toast);
   const repoPath = useRepoStore((s) => s.tabs.find((t) => t.info.id === s.activeId)?.info.path ?? null);
 
-  const [summary, setSummary] = useState("");
-  const [desc, setDesc] = useState("");
+  const { summary, desc, setSummary, setDesc } = useDraftText(repoPath);
   const [amend, setAmend] = useState(false);
   const [signoff, setSignoff] = useState(false);
   const [noVerify, setNoVerify] = useState(false);

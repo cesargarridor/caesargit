@@ -80,6 +80,7 @@ export default function CommitDetail() {
   }, [sha, repoId, run]);
 
   const openDiff = useCenterDiff((s) => s.open);
+  const closeDiff = useCenterDiff((s) => s.close);
   // el diff va al panel central; el visor local solo se usa en «View all files»
   useEffect(() => {
     if (sha && file && repoId && !allFiles) openDiff({ repoId, kind: "commit", sha, path: file });
@@ -131,7 +132,7 @@ export default function CommitDetail() {
     const dir = ctx.tree || slash < 0 ? "" : f.path.slice(0, slash + 1);
     const base = f.path.slice(slash + 1);
     return (
-      <div key={f.path} onClick={() => setFile(f.path)} onContextMenu={(e) => openMenu(e, fileMenu(f))}
+      <div key={f.path} onClick={() => { if (file === f.path && !allFiles) { setFile(null); closeDiff(); } else setFile(f.path); }} onContextMenu={(e) => openMenu(e, fileMenu(f))}
         style={ctx.tree ? { paddingLeft: 12 + ctx.depth * 14 } : undefined}
         className={`group flex cursor-pointer items-center gap-2.5 py-[7px] pr-3 text-[15px] hover:bg-elev ${ctx.tree ? "" : "pl-3"} ${file === f.path ? "bg-amber/20 shadow-[inset_3px_0_0_rgb(var(--c-accent))]" : ""}`}>
         <StatusIcon status={f.status} />

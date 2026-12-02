@@ -292,6 +292,26 @@ export default function App() {
   const showLeft = !vertical && (tab?.repoPrefs.showLeftPanel ?? globalLeft);
   const showRight = tab?.repoPrefs.showRightPanel ?? globalRight;
 
+  // En cuanto una operación (pull, merge, rebase, cherry-pick, revert, stash pop/apply…) deja conflictos en la pestaña activa,
+  // se abre el panel de conflictos y se avisa. Solo al pasar de 0 a N: no molesta mientras los vas resolviendo.
+  useEffect(() => {
+    const seen = new Map<string, number>();
+    return useRepoStore.subscribe((s) => {
+      for (const t of s.tabs) {
+        const n = t.status?.files.filter((f) => f.conflicted).length ?? 0;
+        const before = seen.get(t.info.id);
+        seen.set(t.info.id, n);
+        if (before === undefined || before > 0 || n === 0) continue;
+        if (t.info.id !== s.activeId || t.modal) continue;
+        const first = t.status?.files.find((f) => f.conflicted);
+        if (first) {
+          s.toast(tx("Hay {0} archivo(s) en conflicto. Resuélvelos para continuar.", n), "info");
+          s.setModal({ kind: "conflict", path: first.path });
+        }
+      }
+    });
+  }, []);
+
   // ruta del ejecutable de git elegida en Preferencias (vacío = el del PATH)
   const gitPath = useToolPrefs((s) => s.gitPath);
   useEffect(() => {

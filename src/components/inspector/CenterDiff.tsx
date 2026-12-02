@@ -43,12 +43,22 @@ export default function CenterDiff() {
   useEffect(() => {
     if (!t) return;
     let live = true;
-    const req = t.kind === "wip"
-      ? run<DiffFile>("get_file_diff", { path: t.path, staged: t.staged, ...diffArgs(prefs) })
-      : run<DiffFile>("get_commit_file_diff", { sha: t.sha, path: t.path, ...diffArgs(prefs) });
-    req.then((d) => { if (live) { setDiff(d); setLoading(false); } })
-      .catch(() => { if (live) { setDiff(null); setLoading(false); } });
-    return () => { live = false; };
+    // Un fallo puntual (git ocupado durante un refresco) no debe vaciar el diff que ya se ve: se conserva y se reintenta una vez.
+    let retry: number | undefined;
+    const load = (again: boolean) => {
+      const r = t.kind === "wip"
+        ? run<DiffFile>("get_file_diff", { path: t.path, staged: t.staged, ...diffArgs(prefs) })
+        : run<DiffFile>("get_commit_file_diff", { sha: t.sha, path: t.path, ...diffArgs(prefs) });
+      r.then((d) => { if (live) { setDiff(d); setLoading(false); } })
+        .catch(() => {
+          if (!live) return;
+          if (again) { retry = window.setTimeout(() => load(false), 400); return; }
+          setDiff((prev) => (prev && prev.path === t.path ? prev : null));
+          setLoading(false);
+        });
+    };
+    load(true);
+    return () => { live = false; window.clearTimeout(retry); };
     // `status` cambia tras cada refresh del watcher: recarga en vivo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t?.kind, t?.path, t && "staged" in t ? t.staged : null, t && "sha" in t ? t.sha : null, prefs.ignoreWhitespace, prefs.context, prefs.wordDiff, status, run]);

@@ -181,6 +181,7 @@ export function buildPillMenu(tab: RepoTab, pill: PillModel, row: GraphRow, open
       const upRemote = (bi?.upstream && remoteNames.find((r) => bi.upstream!.startsWith(r + "/"))) || remoteNames[0] || "origin";
       const remoteBranches = tab.branches.filter((b) => b.isRemote && !b.name.endsWith("/HEAD"));
       items.push({ label: tx("Pull (fast-forward if possible)"), disabled: !bi?.upstream, onClick: () => (pill.head ? void gitActions.pull() : void st().act("fast_forward_branch", { name: pill.label })) });
+      if (pill.head) items.push({ label: tx("Pull (rebase)"), disabled: !bi?.upstream, onClick: () => void st().act("pull", { mode: "rebase" }) });
       items.push({ label: tx("Push"), onClick: () => (pill.head ? void gitActions.push(false)
         : void st().act("push_branch", { remote: upRemote, local: pill.label, remoteBranch: bi?.upstream ? bi.upstream.slice(upRemote.length + 1) : pill.label, force: false })) });
       items.push({ label: tx("Set upstream"), disabled: remoteBranches.length === 0,
@@ -193,6 +194,7 @@ export function buildPillMenu(tab: RepoTab, pill: PillModel, row: GraphRow, open
     if (cur && name !== cur) {
       items.push({ label: tx("Merge {0} into {1}", name, cur), onClick: () => void st().act("merge_branch", { name }) });
       items.push({ label: tx("Rebase {0} onto {1}", cur, name), onClick: () => void st().act("rebase_onto", { name }) });
+      items.push({ label: tx("Interactive rebase {0} onto {1}…", cur, name), onClick: () => st().setModal({ kind: "rebase", baseSha: row.commit.sha }) });
       items.push({ label: tx("Fast-forward {0} to {1}", cur, name), onClick: () => void st().act("fast_forward_branch", { name: cur, target: name }) });
     }
     items.push({ label: tx("Create branch here…"), onClick: () => void gitActions.createBranch(row.commit.sha) });

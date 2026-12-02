@@ -241,6 +241,11 @@ export default function WipPanel() {
       setSel({ path: f.path, staged: isStaged });
       return;
     }
+    if (sel && sel.path === f.path && sel.staged === isStaged && multi.size <= 1) {
+      closeDiff();
+      setMulti(new Set());
+      return;
+    }
     anchor.current = k;
     setMulti(new Set([k]));
     setSel({ path: f.path, staged: isStaged });

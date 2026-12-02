@@ -285,12 +285,27 @@ export default function ThreeWayResolver({ path: initialPath, onClose }: Props) 
     else close();
   };
 
+  // resolver un archivo entero con un lado (desde la lista) y saltar al siguiente
+  const quickSide = async (p: string, side: "ours" | "theirs") => {
+    if (p === path && dirty) {
+      const ok = await confirm({ title: tx("Cambios sin guardar"), message: tx("Se perderán las ediciones del Output de este archivo."), confirmLabel: tx("Descartar"), danger: true });
+      if (!ok) return;
+    }
+    const r = await act("resolve_with_side", { path: p, side });
+    if (r === undefined) return;
+    if (p === path) {
+      const next = conflictFiles.map((f) => f.path).filter((x) => x !== p)[0];
+      if (next) setPath(next);
+      else close();
+    }
+  };
+
   const btn = "rounded border border-line px-2 py-0.5 text-xs text-gray-200 hover:border-amber hover:text-amber disabled:opacity-40";
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-app pt-[var(--safe-top)]">
       <OperationBanner />
       <div className="flex items-center gap-2 border-b border-line bg-panel px-3 py-2 text-sm">
-        <span className="font-semibold text-amber">{tx("Resolver conflicto")}</span>
+        <span className="flex items-center gap-1.5 font-semibold text-amber"><AlertTriangle size={14} className="text-git-conflict" />{tx("Conflictos")}</span>
         <span className="min-w-0 flex-1 truncate font-mono text-xs text-gray-300">{path}</span>
         <span className={`text-xs ${remaining > 0 ? "text-git-conflict" : "text-git-added"}`}>
           {remaining > 0 ? tx("{0} conflicto{1} restante{2}", remaining, remaining === 1 ? "" : "s", remaining === 1 ? "" : "s") : tx("Sin conflictos")}
@@ -309,12 +324,18 @@ export default function ThreeWayResolver({ path: initialPath, onClose }: Props) 
           <div className="border-b border-line px-3 py-1 text-[13px] font-semibold tracking-wide text-gray-400">{tx("Conflicted files (")}{conflictFiles.length})</div>
           {conflictFiles.length === 0 && <div className="p-3 text-xs text-git-added">{tx("Todo resuelto")}</div>}
           {conflictFiles.map((f) => (
-            <button key={f.path} onClick={() => void switchFile(f.path)} title={f.path}
-              className={`flex w-full items-center gap-2 px-3 py-1 text-left text-xs hover:bg-elev ${f.path === path ? "bg-elev text-amber" : "text-gray-200"}`}>
+            <div key={f.path} role="button" tabIndex={0} onClick={() => void switchFile(f.path)} title={f.path}
+              className={`group flex w-full cursor-pointer items-center gap-2 px-3 py-1.5 text-left text-xs hover:bg-elev ${f.path === path ? "bg-elev text-amber" : "text-gray-200"}`}>
               <AlertTriangle size={12} className="shrink-0 text-git-conflict" />
               <span className="min-w-0 flex-1 truncate">{f.path}</span>
-              <span className="font-mono text-[12px] text-gray-500">{f.index}{f.worktree}</span>
-            </button>
+              <span className="hidden shrink-0 gap-1 group-hover:flex">
+                <button className="rounded border border-line px-1 text-[11px] hover:border-amber hover:text-amber" title={tx("Usar Current (ours)")}
+                  onClick={(e) => { e.stopPropagation(); void quickSide(f.path, "ours"); }}>{tx("Current")}</button>
+                <button className="rounded border border-line px-1 text-[11px] hover:border-amber hover:text-amber" title={tx("Usar Incoming (theirs)")}
+                  onClick={(e) => { e.stopPropagation(); void quickSide(f.path, "theirs"); }}>{tx("Incoming")}</button>
+              </span>
+              <span className="font-mono text-[12px] text-gray-500 group-hover:hidden">{f.index}{f.worktree}</span>
+            </div>
           ))}
         </div>
         {!data ? (

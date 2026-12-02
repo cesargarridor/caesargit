@@ -10,6 +10,7 @@ import type { FlowStatus, LfsStatus, PullMode } from "../../types/git";
 import { ContextMenu, type CtxItem } from "./ContextMenu";
 import { UndoRedoButtons } from "./UndoRedoButtons";
 import { Sidebar } from "./Sidebar";
+import { LayoutToggle } from "./RepoTabBar";
 import { ListTree } from "lucide-react";
 
 import { tx } from "../../lib/i18n";
@@ -113,7 +114,6 @@ const Divider = () => <div className="mx-1 h-6 w-px bg-line" />;
 function InlinePopover(props: { kind: PopKind; x: number; onClose: () => void }) {
   const [name, setName] = useState("");
   const [extra, setExtra] = useState("");
-  const [checkout, setCheckout] = useState(true);
   const [annotated, setAnnotated] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -129,7 +129,7 @@ function InlinePopover(props: { kind: PopKind; x: number; onClose: () => void })
     if (!valid) return;
     const n = name.trim();
     props.onClose();
-    if (props.kind === "branch") await st().act("create_branch", { name: n, startPoint: null, checkout });
+    if (props.kind === "branch") await st().act("create_branch", { name: n, startPoint: null, checkout: true });
     else if (props.kind === "tag") await st().act("create_tag", { name: n, target: null, message: annotated ? (extra.trim() || n) : null });
     else await gitActions.stash(n || null);
   };
@@ -143,11 +143,7 @@ function InlinePopover(props: { kind: PopKind; x: number; onClose: () => void })
       <input ref={ref} value={name} placeholder={ph} onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter") void submit(); }}
         className="w-full rounded border border-line bg-app px-2 py-1.5 text-xs outline-none focus:border-amber" />
-      {props.kind === "branch" && (
-        <label className="mt-2 flex items-center gap-2 text-xs text-gray-300">
-          <input type="checkbox" checked={checkout} onChange={(e) => setCheckout(e.target.checked)} /> {tx("Checkout tras crear")}
-        </label>
-      )}
+      {props.kind === "branch" && <div className="mt-2 text-[12px] text-gray-500">{tx("Se creará y se cambiará a ella.")}</div>}
       {props.kind === "tag" && (
         <>
           <label className="mt-2 flex items-center gap-2 text-xs text-gray-300">
@@ -183,6 +179,7 @@ export function DetachedBanner() {
 
 /** Modo «pestañas a la izquierda»: las ramas, tags, stashes… (el antiguo panel izquierdo) se abren desde la barra superior. */
 function RefsPopoverButton() {
+  const vtabsW = usePrefs((s) => s.vtabsWidth);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -205,7 +202,7 @@ function RefsPopoverButton() {
         <ChevronDown size={11} className="shrink-0 text-gray-500" />
       </button>
       {open && (
-        <div ref={box} className="fixed left-[222px] top-[calc(var(--h-tab)+var(--h-toolbar))] z-40 h-[min(72vh,680px)] w-[min(380px,calc(100vw-240px))] overflow-hidden rounded-md border border-line bg-panel shadow-pop animate-pop-in">
+        <div ref={box} style={{ left: vtabsW + 12 }} className="fixed top-[calc(var(--h-tab)+var(--h-toolbar))] z-40 h-[min(72vh,680px)] w-[min(380px,calc(100vw-260px))] overflow-hidden rounded-md border border-line bg-panel shadow-pop animate-pop-in">
           <div data-pane="sidebar" tabIndex={-1} className="h-full outline-none"><Sidebar /></div>
         </div>
       )}
@@ -225,6 +222,7 @@ export function ActionToolbar() {
   const off = !tab;
   const status = tab?.status;
   const busy = (tab?.busy ?? 0) > 0;
+  const conflictCount = status?.files.filter((f) => f.conflicted).length ?? 0;
   const [pop, setPop] = useState<{ kind: PopKind; x: number } | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; items: CtxItem[] } | null>(null);
   const [lfs, setLfs] = useState<LfsStatus | null>(null);
@@ -359,6 +357,16 @@ export function ActionToolbar() {
               <span className={status.behind ? "text-sky-400" : ""}>↓{status.behind}</span>
             </span>
           )}
+          {conflictCount > 0 && (
+            <button
+              className="flex h-8 items-center gap-1.5 rounded border border-git-conflict/60 bg-git-conflict/15 px-2.5 text-xs font-semibold text-git-conflict hover:bg-git-conflict/25"
+              title={tx("Resolver conflictos")}
+              onClick={() => st().setModal({ kind: "conflict", path: status!.files.find((f) => f.conflicted)!.path })}
+            >
+              <AlertTriangle size={13} /> {tx("Conflictos")}
+              <span className="animate-pulse-badge rounded-full bg-git-conflict px-1.5 py-px font-mono text-[12px] text-white">{conflictCount}</span>
+            </button>
+          )}
           {busy && <Loader2 size={14} className="animate-spin text-amber" />}
           <button className="rounded p-1.5 text-gray-400 hover:bg-elev disabled:opacity-40" disabled={off}
             onClick={() => void refresh()} title={tx("Refrescar")}><RefreshCw size={14} /></button>
@@ -370,6 +378,7 @@ export function ActionToolbar() {
           </button>
           <button className="rounded p-1.5 text-gray-400 hover:bg-elev hover:text-amber" title={tx("Preferencias")}
             onClick={() => st().setModal({ kind: "preferences" })}><Settings size={15} /></button>
+          <LayoutToggle />
         </div>
       </div>
       <DetachedBanner />
