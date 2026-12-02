@@ -3,7 +3,7 @@
 //! ejecuta `git` con `executor` (lecturas sin mutex, escrituras serializadas por repo).
 use crate::error::{AppError, Result};
 use crate::git::models::*;
-use crate::git::ext_a::tracked;
+use crate::git::ext_a::{tracked, tracked_index};
 use crate::git::graph_engine::GraphFilter;
 use crate::git::{conflict, executor, graph_engine, parsers, patcher};
 use crate::security::arg_guard::*;
@@ -723,7 +723,7 @@ pub async fn stage_paths(repo_path: String, paths: Vec<String>) -> Result<()> {
     let rs = lits(&rels(&r, &paths).await?);
     let mut a = vec!["add", "-A", "--"];
     a.extend(rs.iter().map(String::as_str));
-    tracked(&r, "Stage", async {
+    tracked_index(&r, "Stage", async {
         executor::write(&r, &a).await?;
         Ok(())
     })
@@ -734,7 +734,7 @@ pub async fn stage_paths(repo_path: String, paths: Vec<String>) -> Result<()> {
 pub async fn unstage_paths(repo_path: String, paths: Vec<String>) -> Result<()> {
     let r = root(&repo_path).await?;
     let rs = lits(&rels(&r, &paths).await?);
-    tracked(&r, "Unstage", async {
+    tracked_index(&r, "Unstage", async {
         let mut a = if has_head(&r).await { vec!["reset", "-q", "HEAD", "--"] } else { vec!["rm", "-r", "-q", "--cached", "--ignore-unmatch", "--"] };
         a.extend(rs.iter().map(String::as_str));
         executor::write(&r, &a).await?;
@@ -746,7 +746,7 @@ pub async fn unstage_paths(repo_path: String, paths: Vec<String>) -> Result<()> 
 #[tauri::command]
 pub async fn stage_all(repo_path: String) -> Result<()> {
     let r = root(&repo_path).await?;
-    tracked(&r, "Stage todo", async {
+    tracked_index(&r, "Stage todo", async {
         executor::write(&r, &["add", "-A"]).await?;
         Ok(())
     })
@@ -756,7 +756,7 @@ pub async fn stage_all(repo_path: String) -> Result<()> {
 #[tauri::command]
 pub async fn unstage_all(repo_path: String) -> Result<()> {
     let r = root(&repo_path).await?;
-    tracked(&r, "Unstage todo", async {
+    tracked_index(&r, "Unstage todo", async {
         if has_head(&r).await {
             executor::write(&r, &["reset", "-q"]).await?;
         } else {

@@ -31,6 +31,8 @@ struct Snapshot {
     /// Directorio de objetos temporal donde viven los blobs/árboles de `wtree` (ver `worktree_tree`).
     /// No participa en la comparación: dos snapshots con el mismo `wtree` son iguales.
     objdir: Option<ObjDir>,
+    /// Snapshot barato (stage/unstage): solo se guarda el índice; `restore` no toca refs ni working tree.
+    index_only: bool,
 }
 
 /// Directorio temporal de objetos del snapshot. Se borra al descartarse la entrada de undo/redo.
@@ -153,7 +155,18 @@ async fn snapshot(root: &Path) -> Result<Snapshot> {
     let (head_ref, head_sha, itree) = (head_ref.ok().and_then(trimmed), head_sha.ok().and_then(trimmed), itree.ok().and_then(trimmed));
     let refs = refs?;
     let (wtree, objdir) = wt?;
-    Ok(Snapshot { head_ref, head_sha, refs, stashes, itree, wtree, objdir: Some(objdir) })
+    Ok(Snapshot { head_ref, head_sha, refs, stashes, itree, wtree, objdir: Some(objdir), index_only: false })
+}
+
+/// Snapshot barato para operaciones que solo cambian el índice (stage/unstage): un único `write-tree`.
+async fn snapshot_index(root: &Path) -> Result<Snapshot> {
+    let itree = executor::read(root, &["write-tree"]).await.ok().and_then(trimmed);
+    Ok(Snapshot { head_ref: None, head_sha: None, refs: BTreeMap::new(), stashes: Vec::new(), itree, wtree: String::new(), objdir: None, index_only: true })
+}
+
+/// Snapshot del mismo tipo que `like` (completo o solo índice).
+async fn snapshot_like(root: &Path, like: &Snapshot) -> Result<Snapshot> {
+    if like.index_only { snapshot_index(root).await } else { snapshot(root).await }
 }
 
 async fn restore_stashes(root: &Path, want: &[(String, String)]) -> Result<()> {
@@ -171,6 +184,12 @@ async fn restore_stashes(root: &Path, want: &[(String, String)]) -> Result<()> {
 }
 
 async fn restore(root: &Path, snap: &Snapshot) -> Result<()> {
+    if snap.index_only {
+        if let Some(it) = &snap.itree {
+            executor::write(root, &["read-tree", "--reset", it]).await?;
+        }
+        return Ok(());
+    }
     // Una operación a medias (merge/rebase/cherry-pick/revert) se aborta antes de restaurar.
     let gd = executor::git_dir(root).await?;
     if let Some(op) = parsers::detect_operation(&gd) {
@@ -211,10 +230,20 @@ async fn restore(root: &Path, snap: &Snapshot) -> Result<()> {
 
 /// Ejecuta `fut` y, si cambió el estado local del repo, registra una entrada de undo.
 pub async fn tracked<T>(root: &Path, label: &str, fut: impl Future<Output = Result<T>>) -> Result<T> {
-    let before = snapshot(root).await.ok();
+    tracked_with(root, label, false, fut).await
+}
+
+/// Como `tracked` pero para operaciones que solo tocan el índice (stage/unstage): snapshot de un solo proceso.
+pub async fn tracked_index<T>(root: &Path, label: &str, fut: impl Future<Output = Result<T>>) -> Result<T> {
+    tracked_with(root, label, true, fut).await
+}
+
+async fn tracked_with<T>(root: &Path, label: &str, index_only: bool, fut: impl Future<Output = Result<T>>) -> Result<T> {
+    let before = if index_only { snapshot_index(root).await.ok() } else { snapshot(root).await.ok() };
     let res = fut.await;
     if let Some(b) = before {
-        if let Ok(a) = snapshot(root).await {
+        let after = if index_only { snapshot_index(root).await } else { snapshot(root).await };
+        if let Ok(a) = after {
             if a != b {
                 with_stacks(root, |s| {
                     s.undo.push(Entry { label: label.to_string(), snap: b });
@@ -244,7 +273,7 @@ pub async fn undo_action(repo_path: String) -> Result<String> {
     let r = root(&repo_path).await?;
     let _g = UNDO_LOCK.lock().await;
     let entry = with_stacks(&r, |s| s.undo.pop()).ok_or_else(|| AppError::invalid_arg("no hay nada que deshacer"))?;
-    let current = snapshot(&r).await?;
+    let current = snapshot_like(&r, &entry.snap).await?;
     if let Err(e) = restore(&r, &entry.snap).await {
         with_stacks(&r, |s| s.undo.push(entry));
         return Err(e);
@@ -260,7 +289,7 @@ pub async fn redo_action(repo_path: String) -> Result<String> {
     let r = root(&repo_path).await?;
     let _g = UNDO_LOCK.lock().await;
     let entry = with_stacks(&r, |s| s.redo.pop()).ok_or_else(|| AppError::invalid_arg("no hay nada que rehacer"))?;
-    let current = snapshot(&r).await?;
+    let current = snapshot_like(&r, &entry.snap).await?;
     if let Err(e) = restore(&r, &entry.snap).await {
         with_stacks(&r, |s| s.redo.push(entry));
         return Err(e);
