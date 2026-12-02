@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { FolderOpen, GitBranch, GitFork, PackagePlus, Search, Star } from "lucide-react";
 import { useRepoStore } from "../../store/useRepoStore";
 import { usePrefs } from "../../store/usePrefs";
-import logo from "../../assets/logo.png";
+import { CobayaLogo } from "./CobayaLogo";
 
 import { tx } from "../../lib/i18n";
 const base = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
@@ -41,7 +41,7 @@ export function NewTabView() {
     <div className="flex h-full bg-app">
       <div className="flex w-[260px] shrink-0 flex-col gap-1 border-r border-line bg-panel p-3">
         <div className="mb-3 flex items-center gap-2 px-1">
-          <img src={logo} width={28} height={28} alt="" className="rounded-md" style={{ imageRendering: "pixelated" }} draggable={false} />
+          <CobayaLogo size={36} />
           <span className="text-base font-bold tracking-tight text-gray-50">{tx("Caesar")}<span className="text-amber">{tx("Git")}</span></span>
         </div>
         <button className={act} onClick={() => void pickAndOpen()}>
