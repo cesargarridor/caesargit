@@ -225,7 +225,7 @@ dependencies = [
 
 [[package]]
 name = "caesargit"
-version = "0.2.19"
+version = "0.2.20"
 dependencies = [
  "notify",
  "once_cell",
