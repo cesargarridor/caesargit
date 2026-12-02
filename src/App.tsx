@@ -3,10 +3,11 @@ import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { invoke } from "@tauri-apps/api/core";
 import { AlertTriangle, X } from "lucide-react";
-import { useRepoStore, type DialogField, type DialogState } from "./store/useRepoStore";
+import { useRepoStore, toAppError, type DialogField, type DialogState } from "./store/useRepoStore";
 import { usePrefs } from "./store/usePrefs";
+import { useToolPrefs } from "./store/useToolPrefs";
 import { useGitEvents } from "./hooks/useGitEvents";
-import { RepoTabBar } from "./components/layout/RepoTabBar";
+import { RepoTabBar, TopStrip } from "./components/layout/RepoTabBar";
 import { ActionToolbar } from "./components/layout/ActionToolbar";
 import { Sidebar } from "./components/layout/Sidebar";
 import { StatusBar } from "./components/layout/StatusBar";
@@ -287,8 +288,15 @@ export default function App() {
   const zoom = usePrefs((s) => s.zoom);
   const globalLeft = usePrefs((s) => s.showLeftPanel);
   const globalRight = usePrefs((s) => s.showRightPanel);
-  const showLeft = tab?.repoPrefs.showLeftPanel ?? globalLeft;
+  const vertical = usePrefs((s) => s.tabsLayout) === "left";
+  const showLeft = !vertical && (tab?.repoPrefs.showLeftPanel ?? globalLeft);
   const showRight = tab?.repoPrefs.showRightPanel ?? globalRight;
+
+  // ruta del ejecutable de git elegida en Preferencias (vacío = el del PATH)
+  const gitPath = useToolPrefs((s) => s.gitPath);
+  useEffect(() => {
+    void invoke("set_git_path", { path: gitPath }).catch((e) => useRepoStore.getState().toast(toAppError(e).message));
+  }, [gitPath]);
 
   // zoom de la interfaz (80-300 %) con el zoom nativo del webview: mantiene bien las coordenadas de menús y popovers
   useEffect(() => {
@@ -309,7 +317,10 @@ export default function App() {
   const showMain = !!tab && !newTabOpen;
   return (
     <div className="flex h-full flex-col bg-app text-gray-200">
-      <RepoTabBar />
+      {vertical ? <TopStrip /> : <RepoTabBar />}
+      <div className="flex min-h-0 flex-1">
+      {vertical && <RepoTabBar vertical />}
+      <div className="flex min-w-0 flex-1 flex-col">
       {showMain && <ActionToolbar />}
       {showMain && <LoadBar />}
       {showMain && <HookBanner />}
@@ -340,6 +351,8 @@ export default function App() {
             )}
           </PanelGroup>
         )}
+      </div>
+      </div>
       </div>
       <StatusBar />
       <Modals />

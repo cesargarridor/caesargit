@@ -1,4 +1,4 @@
-//! Ejecución de `git` del sistema. Sin shell: siempre `Command::new("git").args(..)`.
+//! Ejecución de `git` del sistema. Sin shell: siempre `Command::new(git_bin()).args(..)`.
 use crate::error::{AppError, Result};
 use crate::git::models::ActivityEntry;
 use once_cell::sync::Lazy;
@@ -12,6 +12,31 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::Command;
 use tokio::sync::Mutex;
+
+/// Ejecutable de git elegido en Preferencias (None = el `git` del PATH).
+static GIT_BIN: Lazy<StdMutex<Option<String>>> = Lazy::new(|| StdMutex::new(None));
+
+pub fn git_bin() -> String {
+    GIT_BIN.lock().ok().and_then(|g| g.clone()).unwrap_or_else(|| "git".to_string())
+}
+
+/// Valida y fija la ruta del ejecutable de git. Vacío = volver al PATH. Solo se acepta un archivo existente
+/// cuyo nombre sea `git` / `git.exe`: no se puede apuntar a otro programa cualquiera.
+pub fn set_git_bin(path: &str) -> Result<()> {
+    let p = path.trim();
+    let mut g = GIT_BIN.lock().map_err(|_| AppError::invalid_arg("estado interno bloqueado"))?;
+    if p.is_empty() {
+        *g = None;
+        return Ok(());
+    }
+    let pb = Path::new(p);
+    let name = pb.file_name().and_then(|n| n.to_str()).unwrap_or("").to_ascii_lowercase();
+    if !pb.is_absolute() || !pb.is_file() || (name != "git" && name != "git.exe") {
+        return Err(AppError::invalid_arg("la ruta de git debe ser un archivo git (o git.exe) existente, con ruta completa"));
+    }
+    *g = Some(p.to_string());
+    Ok(())
+}
 
 static LOCKS: Lazy<StdMutex<HashMap<PathBuf, Arc<Mutex<()>>>>> = Lazy::new(|| StdMutex::new(HashMap::new()));
 
@@ -286,7 +311,7 @@ async fn run(repo: &Path, args: &[&str], envs: &[(&str, &str)], stdin: Option<&[
 }
 
 async fn run_inner(repo: &Path, args: &[&str], envs: &[(&str, &str)], stdin: Option<&[u8]>, read_only: bool) -> Result<Output> {
-    let mut cmd = Command::new("git");
+    let mut cmd = Command::new(git_bin());
     cmd.arg("-c").arg("core.quotepath=false");
     // Seguridad: un repo ajeno no debe ejecutar código con solo abrirlo (core.fsmonitor en .git/config),
     // (no se fuerza GIT_LITERAL_PATHSPECS global: `git stash -u` usa pathspec mágico internamente).
@@ -449,7 +474,7 @@ async fn write_full(repo: &Path, args: &[&str], envs: &[(&str, &str)], stdin: Op
 /// `git --version` SIN ventana de consola. Todo proceso que lance CaesarGit debe pasar por aquí o por `run`/`spawn_detached`
 /// (que ya llevan `CREATE_NO_WINDOW`): sin ese flag, Windows abre una ventana de terminal para alojar la consola del hijo.
 pub async fn git_version_output() -> Result<String> {
-    let mut cmd = Command::new("git");
+    let mut cmd = Command::new(git_bin());
     cmd.arg("--version").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
     #[cfg(windows)]
     cmd.creation_flags(CREATE_NO_WINDOW);
@@ -480,7 +505,7 @@ pub async fn git_dir(repo: &Path) -> Result<PathBuf> {
 /// Para operaciones con `--progress` (clone). `cwd` debe existir. Sin mutex de repo.
 pub async fn run_streaming(cwd: &Path, args: &[&str], mut on_line: impl FnMut(&str)) -> Result<()> {
     let (ts, started) = (now_ms(), Instant::now());
-    let mut cmd = Command::new("git");
+    let mut cmd = Command::new(git_bin());
     cmd.arg("-c").arg("core.quotepath=false");
     // Seguridad: un repo ajeno no debe ejecutar código con solo abrirlo (core.fsmonitor en .git/config),
     // (no se fuerza GIT_LITERAL_PATHSPECS global: `git stash -u` usa pathspec mágico internamente).

@@ -49,6 +49,8 @@ export interface Prefs {
   autoFetchMinutes: number;
   showLeftPanel: boolean;
   showRightPanel: boolean;
+  /** distribución: pestañas arriba (clásica) o a la izquierda con las ramas arriba */
+  tabsLayout: "top" | "left";
   /** alias de pestaña por ruta de repo */
   aliases: Record<string, string>;
   /** repos favoritos (rutas) */
@@ -71,7 +73,7 @@ export const usePrefs = create<PrefsStore>()(
   persist(
     (set) => ({
       themeId: DEFAULT_THEME, accent: null, checkUpdates: true,
-      zoom: 100, defaultPull: "ff", autoFetchMinutes: 0, showLeftPanel: true, showRightPanel: true,
+      zoom: 100, defaultPull: "ff", autoFetchMinutes: 0, showLeftPanel: true, showRightPanel: true, tabsLayout: "top",
       aliases: {}, favorites: [], repoPrefs: {},
       set: (p) => set(p),
       setRepoPrefs: (path, patch) =>
@@ -90,7 +92,7 @@ export const usePrefs = create<PrefsStore>()(
       name: "caesargit-prefs",
       partialize: (s) => ({
         themeId: s.themeId, accent: s.accent, checkUpdates: s.checkUpdates, zoom: s.zoom, defaultPull: s.defaultPull,
-        autoFetchMinutes: s.autoFetchMinutes, showLeftPanel: s.showLeftPanel, showRightPanel: s.showRightPanel,
+        autoFetchMinutes: s.autoFetchMinutes, showLeftPanel: s.showLeftPanel, showRightPanel: s.showRightPanel, tabsLayout: s.tabsLayout,
         aliases: s.aliases, favorites: s.favorites, repoPrefs: s.repoPrefs,
       }),
     },

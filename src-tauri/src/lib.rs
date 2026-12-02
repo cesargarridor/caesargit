@@ -53,6 +53,7 @@ pub fn run() {
             git::ext_a::open_in_terminal,
             git::ext_a::reveal_in_file_manager,
             git::ext_a::open_in_editor,
+            git::ext_a::set_git_path,
             git::ext_a::run_difftool,
             git::ext_a::run_mergetool,
             git::ext_a::get_activity_log,

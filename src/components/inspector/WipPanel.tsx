@@ -12,6 +12,7 @@ import { baseName, copyText, extOf, inEditable, useDiffPrefs } from "./fileUtils
 import { StatusIcon } from "./StatusIcon";
 
 import { tx } from "../../lib/i18n";
+import { useToolPrefs } from "../../store/useToolPrefs";
 export { statusColor } from "./fileUtils";
 
 const OP_LABEL: Record<string, string> = {
@@ -323,6 +324,7 @@ export default function WipPanel() {
       { sep: true },
       { label: tx("Open in default program"), onClick: () => void act("open_in_editor", { path: p }) },
       { label: tx("Open in external diff tool"), disabled: isUntracked(f), onClick: () => void act("run_difftool", { path: p, staged: isStaged }) },
+      ...(useToolPrefs.getState().editor ? [{ label: tx("Abrir en {0}", useToolPrefs.getState().editor), onClick: () => void act("open_in_editor", { path: p, editor: useToolPrefs.getState().editor }) }] : []),
       { label: tx("Open in editor"), children: EDITORS.map((ed) => ({ label: EDITOR_LABEL[ed], onClick: () => void act("open_in_editor", { path: p, editor: ed }) })) },
       { label: tx("Show in folder"), onClick: () => void act("reveal_in_file_manager", { path: p }) },
       { sep: true },

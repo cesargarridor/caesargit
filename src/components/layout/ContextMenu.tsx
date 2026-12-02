@@ -66,7 +66,7 @@ export function ContextMenu(props: { x: number; y: number; items: CtxItem[]; onC
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
-    <div ref={ref} style={{ left: pos.x, top: pos.y }}
+    <div ref={ref} data-ctx-menu style={{ left: pos.x, top: pos.y }}
       className="fixed z-50 min-w-[220px] rounded-md border border-line bg-elev py-1 text-xs shadow-2xl animate-pop-in"
       onContextMenu={(e) => e.preventDefault()}>
       <Items items={props.items} onClose={props.onClose} />

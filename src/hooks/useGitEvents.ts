@@ -1,3 +1,4 @@
+import { useToolPrefs } from "../store/useToolPrefs";
 import { useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -127,7 +128,7 @@ export function useGitEvents(): void {
         }
         if (e.altKey && st.activeId) {
           const path = st.activeTab()?.info.path;
-          if (code === "KeyT" && path) { e.preventDefault(); void invoke("open_in_terminal", { repoPath: path }).catch(() => undefined); }
+          if (code === "KeyT" && path) { e.preventDefault(); void invoke("open_in_terminal", { repoPath: path, terminal: useToolPrefs.getState().terminal || null }).catch(() => undefined); }
           else if (code === "KeyO" && path) { e.preventDefault(); void invoke("reveal_in_file_manager", { repoPath: path }).catch(() => undefined); }
           return;
         }

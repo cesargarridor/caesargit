@@ -5,10 +5,11 @@ import { useRepoStore } from "../../store/useRepoStore";
 import { Btn, ErrorBox, Field, Modal, Select, errMsg, inputCls, rd, useLoad } from "./ui";
 import type { InitTemplates, ToolProps } from "./types";
 
+import { useToolPrefs } from "../../store/useToolPrefs";
 import { tx } from "../../lib/i18n";
 export default function InitModal({ onClose }: ToolProps) {
   const [path, setPath] = useState("");
-  const [branch, setBranch] = useState("main");
+  const [branch, setBranch] = useState(() => useToolPrefs.getState().defaultBranch.trim() || "main");
   const [ignore, setIgnore] = useState("");
   const [license, setLicense] = useState("");
   const [busy, setBusy] = useState(false);

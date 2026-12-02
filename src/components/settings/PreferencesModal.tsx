@@ -48,7 +48,7 @@ export default function PreferencesModal({ onClose }: { onClose?: () => void }) 
   const [sec, setSec] = useState<Section>("general");
   const p = useToolPrefs();
   const set = (v: Partial<ToolPrefs>) => p.set(v);
-  const { themeId, accent, checkUpdates, zoom, defaultPull, autoFetchMinutes, set: setPrefs } = usePrefs();
+  const { themeId, accent, checkUpdates, zoom, defaultPull, autoFetchMinutes, tabsLayout, set: setPrefs } = usePrefs();
   const up = useUpdater();
   const effAccent = accent ?? resolveTheme(themeId).accent;
   const hasRepo = useRepoStore((s) => s.activeId !== null);
@@ -122,6 +122,12 @@ export default function PreferencesModal({ onClose }: { onClose?: () => void }) 
                   <input type="color" value={effAccent} onChange={(e) => setPrefs({ accent: e.target.value })} className="h-8 w-12 cursor-pointer rounded border border-line bg-transparent" aria-label={tx("Acento personalizado")} />
                   <span className="font-mono text-gray-400">{effAccent}</span>
                   {accent && <Btn small onClick={() => setPrefs({ accent: null })}>{tx("Restablecer al del tema")}</Btn>}
+                </div>
+              </div>
+              <div>
+                <H>{tx("Distribución")}</H>
+                <div className="py-2">
+                  <Chk checked={tabsLayout === "left"} onChange={(v) => setPrefs({ tabsLayout: v ? "left" : "top" })}>{tx("Pestañas a la izquierda y ramas arriba")}</Chk>
                 </div>
               </div>
               <div>

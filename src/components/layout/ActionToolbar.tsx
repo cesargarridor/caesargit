@@ -9,6 +9,8 @@ import { getRepoPrefs, usePrefs } from "../../store/usePrefs";
 import type { FlowStatus, LfsStatus, PullMode } from "../../types/git";
 import { ContextMenu, type CtxItem } from "./ContextMenu";
 import { UndoRedoButtons } from "./UndoRedoButtons";
+import { Sidebar } from "./Sidebar";
+import { ListTree } from "lucide-react";
 
 import { tx } from "../../lib/i18n";
 const st = () => useRepoStore.getState();
@@ -179,7 +181,40 @@ export function DetachedBanner() {
   );
 }
 
+/** Modo «pestañas a la izquierda»: las ramas, tags, stashes… (el antiguo panel izquierdo) se abren desde la barra superior. */
+function RefsPopoverButton() {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: MouseEvent) => {
+      const t = e.target as HTMLElement;
+      if (box.current?.contains(t) || t.closest("[data-ctx-menu], [data-refs-btn]")) return;
+      setOpen(false);
+    };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("mousedown", down);
+    window.addEventListener("keydown", key);
+    return () => { window.removeEventListener("mousedown", down); window.removeEventListener("keydown", key); };
+  }, [open]);
+  return (
+    <>
+      <button data-refs-btn onClick={() => setOpen((o) => !o)} title={tx("Ramas, tags y stashes")} aria-expanded={open}
+        className={`flex h-8 items-center gap-1.5 rounded px-2 text-xs hover:bg-elev ${open ? "bg-elev text-amber" : "text-gray-300"}`}>
+        <ListTree size={15} className="shrink-0" /> <span className="hidden xl:inline">{tx("Ramas")}</span>
+        <ChevronDown size={11} className="shrink-0 text-gray-500" />
+      </button>
+      {open && (
+        <div ref={box} className="fixed left-[222px] top-[calc(var(--h-tab)+var(--h-toolbar))] z-40 h-[min(72vh,680px)] w-[min(380px,calc(100vw-240px))] overflow-hidden rounded-md border border-line bg-panel shadow-pop animate-pop-in">
+          <div data-pane="sidebar" tabIndex={-1} className="h-full outline-none"><Sidebar /></div>
+        </div>
+      )}
+    </>
+  );
+}
+
 export function ActionToolbar() {
+  const tabsLeft = usePrefs((s) => s.tabsLayout) === "left";
   const tab = useRepoStore((s) => s.tabs.find((t) => t.info.id === s.activeId) ?? null);
   const tabs = useRepoStore((s) => s.tabs);
   const refresh = useRepoStore((s) => s.refresh);
@@ -286,6 +321,7 @@ export function ActionToolbar() {
           <span className="truncate">{status?.branch ?? (status?.detached ? tx("detached") : "—")}</span>
           <ChevronDown size={11} className="shrink-0 text-gray-500" />
         </button>
+        {tabsLeft && <RefsPopoverButton />}
         </div>
         {/* acciones centradas en la barra */}
         <div className="flex items-center gap-0.5">

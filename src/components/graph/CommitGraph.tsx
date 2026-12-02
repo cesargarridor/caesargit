@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useRepoStore, isFilterActive, type RepoTab } from "../../store/useRepoStore";
 import { normalizeColumns } from "../../store/useGraphPrefs";
+import { useToolPrefs } from "../../store/useToolPrefs";
 import type { GraphColumn, GraphRow } from "../../types/git";
 import { GraphSkeleton, EmptyState } from "../layout/Visuals";
 import { GraphCell, LANE_W, ROW_H, type LaneMap } from "./GraphCell";
@@ -16,6 +17,13 @@ import {
 import { tx } from "../../lib/i18n";
 const st = () => useRepoStore.getState();
 const HEADER_H = 24;
+
+/** Fecha de la columna «Fecha» según Preferencias: relativa, local corta o ISO 8601. */
+function formatDate(ts: number, fmt: "relative" | "short" | "iso"): string {
+  if (fmt === "iso") return new Date(ts * 1000).toISOString().slice(0, 16).replace("T", " ");
+  if (fmt === "short") return new Date(ts * 1000).toLocaleDateString(undefined, { year: "2-digit", month: "2-digit", day: "2-digit" });
+  return relTime(ts);
+}
 
 function relTime(ts: number): string {
   const d = Math.max(0, Date.now() / 1000 - ts);
@@ -44,6 +52,7 @@ function wipSummary(tab: RepoTab) {
 interface RowProps {
   row: GraphRow;
   columns: GraphColumn[];
+  dateFormat: "relative" | "short" | "iso";
   graphW: number;
   selected: boolean;
   isMatch: boolean;
@@ -143,7 +152,7 @@ const Row = memo(function Row(p: RowProps) {
           case "date":
             return (
               <div key="date" style={{ ...colStyle(col), ...dim }} className="overflow-hidden px-2 text-[13px] text-gray-500" title={r.isWip ? "" : new Date(c.authorDate * 1000).toLocaleString()}>
-                {r.isWip ? "" : relTime(c.authorDate)}
+                {r.isWip ? "" : formatDate(c.authorDate, p.dateFormat)}
               </div>
             );
           case "sha":
@@ -177,7 +186,18 @@ export function CommitGraph() {
   const search = useGraphSearch();
   const rows = tab?.rows ?? [];
 
-  const columns = useMemo(() => normalizeColumns(tab?.repoPrefs.columns), [tab?.repoPrefs.columns]);
+  const rawColumns = useMemo(() => normalizeColumns(tab?.repoPrefs.columns), [tab?.repoPrefs.columns]);
+  // Preferencias globales «mostrar autor / fecha / sha»: ocultan la columna en todos los repos
+  const showAuthor = useToolPrefs((s) => s.showAuthor);
+  const showDate = useToolPrefs((s) => s.showDate);
+  const showSha = useToolPrefs((s) => s.showSha);
+  const dateFormat = useToolPrefs((s) => s.dateFormat);
+  const globalHidden = (id: string) => (id === "author" && !showAuthor) || (id === "date" && !showDate) || (id === "sha" && !showSha);
+  const columns = useMemo(
+    () => rawColumns.map((c) => (globalHidden(c.id) ? { ...c, visible: false } : c)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rawColumns, showAuthor, showDate, showSha],
+  );
   const branchColors = tab?.repoPrefs.branchColors ?? {};
 
   const virt = useVirtualizer({
@@ -341,7 +361,9 @@ export function CommitGraph() {
   const refsFiltered = tab.repoPrefs.hiddenRefs.length > 0 || !!tab.repoPrefs.soloRef;
   const anyFilter = isFilterActive(tab.graphFilter) || refsFiltered;
 
-  const setCols = (cols: GraphColumn[]) => st().setColumns(cols);
+  // lo que el usuario oculta globalmente no debe quedar guardado como oculto en este repo
+  const setCols = (cols: GraphColumn[]) =>
+    st().setColumns(cols.map((c) => (globalHidden(c.id) ? { ...c, visible: rawColumns.find((r) => r.id === c.id)?.visible ?? c.visible } : c)));
 
   let body: React.ReactNode;
   if (tab.loading && rows.length === 0) {
@@ -372,7 +394,7 @@ export function CommitGraph() {
           const isSel = r.isWip ? selection?.kind === "wip" : selectedSet.has(c.sha);
           return (
             <Row
-              key={r.isWip ? "WIP" : c.sha} row={r} columns={columns} graphW={graphW} selected={isSel}
+              key={r.isWip ? "WIP" : c.sha} row={r} columns={columns} dateFormat={dateFormat} graphW={graphW} selected={isSel}
               isMatch={!r.isWip && matchSet.has(c.sha)} isCurrentMatch={!r.isWip && c.sha === currentMatch}
               query={search.open ? search.query : ""} scope={search.scope}
               hoverLane={hoverLane} laneMap={laneMap} branchColors={branchColors} head={head} branch={branch} wip={wip}

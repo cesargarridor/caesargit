@@ -1190,9 +1190,43 @@ pub async fn edit_commit_message(repo_path: String, sha: String, message: String
 
 /// Abre una terminal en el repo. En Windows es la única función con consola visible (CREATE_NEW_CONSOLE).
 #[tauri::command]
-pub async fn open_in_terminal(repo_path: String) -> Result<()> {
+pub async fn open_in_terminal(repo_path: String, terminal: Option<String>) -> Result<()> {
     let r = root(&repo_path).await?;
     let dir = display_path(&r);
+    // Terminal elegida en Preferencias: solo nombres conocidos (nunca un ejecutable cualquiera).
+    if let Some(t) = terminal.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
+        let key = t.to_ascii_lowercase();
+        let wd = format!("--working-directory={dir}");
+        let wd2 = format!("--workdir={dir}");
+        return if cfg!(target_os = "macos") {
+            let app = match key.as_str() {
+                "terminal" => "Terminal", "iterm" | "iterm2" => "iTerm", "warp" => "Warp", "ghostty" => "Ghostty",
+                "alacritty" => "Alacritty", "kitty" => "kitty", "wezterm" => "WezTerm",
+                _ => return Err(AppError::invalid_arg("terminal no soportada (Terminal, iTerm, Warp, Ghostty, Alacritty, kitty, WezTerm)")),
+            };
+            executor::spawn_detached("open", &["-a", app, &dir], None, false)
+        } else if cfg!(windows) {
+            match key.as_str() {
+                "wt" | "windows terminal" => executor::spawn_detached("wt.exe", &["-d", &dir], None, false),
+                "powershell" => executor::spawn_detached("powershell.exe", &[], Some(&r), true),
+                "pwsh" => executor::spawn_detached("pwsh.exe", &[], Some(&r), true),
+                "cmd" => executor::spawn_detached("cmd.exe", &[], Some(&r), true),
+                "alacritty" => executor::spawn_detached("alacritty.exe", &["--working-directory", &dir], None, false),
+                "wezterm" => executor::spawn_detached("wezterm-gui.exe", &["start", "--cwd", &dir], None, false),
+                _ => Err(AppError::invalid_arg("terminal no soportada (wt, powershell, pwsh, cmd, alacritty, wezterm)")),
+            }
+        } else {
+            match key.as_str() {
+                "gnome-terminal" => executor::spawn_detached("gnome-terminal", &[wd.as_str()], Some(&r), false),
+                "konsole" => executor::spawn_detached("konsole", &[wd2.as_str()], Some(&r), false),
+                "xfce4-terminal" => executor::spawn_detached("xfce4-terminal", &[wd.as_str()], Some(&r), false),
+                "alacritty" => executor::spawn_detached("alacritty", &[wd.as_str()], Some(&r), false),
+                "kitty" => executor::spawn_detached("kitty", &["--directory", dir.as_str()], Some(&r), false),
+                "xterm" => executor::spawn_detached("xterm", &[], Some(&r), false),
+                _ => Err(AppError::invalid_arg("terminal no soportada (gnome-terminal, konsole, xfce4-terminal, alacritty, kitty, xterm)")),
+            }
+        };
+    }
     if cfg!(target_os = "macos") {
         executor::spawn_detached("open", &["-a", "Terminal", &dir], None, false)
     } else if cfg!(windows) {
@@ -1263,6 +1297,12 @@ const EDITORS: &[(&str, &str, &str)] = &[
     ("webstorm", "WebStorm", "webstorm"),
     ("pycharm", "PyCharm", "pycharm"),
 ];
+
+/// Fija el ejecutable de git (Preferencias). Vacío = el del PATH.
+#[tauri::command]
+pub async fn set_git_path(path: String) -> Result<()> {
+    executor::set_git_bin(&path)
+}
 
 /// Abre `path` en un editor de la lista blanca o, sin `editor`, en el editor de texto del sistema.
 #[tauri::command]
