@@ -1,5 +1,5 @@
 import { EmptyState, DiffSkeleton } from "../layout/Visuals";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Decoration, EditorView, GutterMarker, WidgetType, gutter, keymap, lineNumbers, type DecorationSet,
 } from "@codemirror/view";
@@ -150,8 +150,36 @@ const CONTEXTS: { v: ContextSize; l: string }[] = [
 
 /* ---------- componente ---------- */
 
+/** Conserva la MISMA referencia mientras el contenido no cambie: un refresco del repo que devuelve el mismo diff no reconstruye el editor (era lo que hacía parpadear el código). */
+function useStable<T>(v: T): T {
+  const ref = useRef(v);
+  if (ref.current !== v && JSON.stringify(ref.current) !== JSON.stringify(v)) ref.current = v;
+  return ref.current;
+}
+
+/** Si algo falla al pintar el diff, se muestra un aviso con «Reintentar» en vez de dejar el panel en blanco. */
+class DiffBoundary extends Component<{ children: ReactNode; resetKey: string }, { err: boolean }> {
+  state = { err: false };
+  static getDerivedStateFromError() { return { err: true }; }
+  componentDidUpdate(p: { resetKey: string }) { if (p.resetKey !== this.props.resetKey && this.state.err) this.setState({ err: false }); }
+  render() {
+    if (!this.state.err) return this.props.children;
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-xs text-gray-400">
+        <span>{tx("No se pudo mostrar el diff.")}</span>
+        <button className="rounded border border-line px-3 py-1 hover:border-amber hover:text-amber" onClick={() => this.setState({ err: false })}>{tx("Reintentar")}</button>
+      </div>
+    );
+  }
+}
+
 export default function DiffViewer(props: Props) {
-  const { diff, context, rev, revs, onClose } = props;
+  return <DiffBoundary resetKey={props.diff.path + (props.rev ?? "")}><DiffViewerInner {...props} /></DiffBoundary>;
+}
+
+function DiffViewerInner(props: Props) {
+  const { context, rev, revs, onClose } = props;
+  const diff = useStable(props.diff);
   const prefs = useDiffPrefs();
   const { mode, ignoreWhitespace, wordDiff, context: ctxSize } = prefs;
   const run = useRepoStore((s) => s.run);
@@ -180,6 +208,18 @@ export default function DiffViewer(props: Props) {
   const selHunk = useRef<number | null>(null);
   const hunkStarts = useRef<number[]>([]);
   const editable = context !== "commit" && !revs;
+  // posición de scroll: al reconstruir el editor por un cambio real del archivo se vuelve donde se estaba
+  const scrollMemo = useRef<{ path: string; mode: string; ctx: string; top: number; left: number } | null>(null);
+  const remember = () => {
+    const sc = getScroller();
+    if (sc) scrollMemo.current = { path: diff.path, mode, ctx: String(ctxSize), top: sc.scrollTop, left: sc.scrollLeft };
+  };
+  const restore = (): boolean => {
+    const m = scrollMemo.current;
+    if (!m || m.path !== diff.path || m.mode !== mode || m.ctx !== String(ctxSize)) return false;
+    requestAnimationFrame(() => { const sc = getScroller(); if (sc) { sc.scrollTop = m.top; sc.scrollLeft = m.left; } });
+    return true;
+  };
 
   const built = useMemo(() => {
     const lines: string[] = [];
@@ -267,8 +307,9 @@ export default function DiffViewer(props: Props) {
       setTotal(chunks.length);
       setMarks(marksFromChunks(chunks, mv.b.state.doc));
       // al abrir, se coloca el primer cambio a la vista (el archivo completo empieza arriba del todo)
-      const raf = requestAnimationFrame(() => { if (ctxSize === "full" && chunks.length > 0) { goToNextChunk(mv.b); setCur(0); } });
-      return () => { cancelAnimationFrame(raf); mv.destroy(); mergeRef.current = null; };
+      const restored = restore();
+      const raf = requestAnimationFrame(() => { if (!restored && ctxSize === "full" && chunks.length > 0) { goToNextChunk(mv.b); setCur(0); } });
+      return () => { remember(); cancelAnimationFrame(raf); mv.destroy(); mergeRef.current = null; };
     }
 
     if (mode === "inline") {
@@ -286,8 +327,9 @@ export default function DiffViewer(props: Props) {
       const chunks = getChunks(v.state)?.chunks ?? [];
       setTotal(chunks.length);
       setMarks(marksFromChunks(chunks, v.state.doc));
-      const raf = requestAnimationFrame(() => { if (ctxSize === "full" && chunks.length > 0) v.dispatch({ effects: EditorView.scrollIntoView(chunks[0].fromB, { y: "start", yMargin: 80 }) }); });
-      return () => { cancelAnimationFrame(raf); v.destroy(); viewRef.current = null; };
+      const restored = restore();
+      const raf = requestAnimationFrame(() => { if (!restored && ctxSize === "full" && chunks.length > 0) v.dispatch({ effects: EditorView.scrollIntoView(chunks[0].fromB, { y: "start", yMargin: 80 }) }); });
+      return () => { remember(); cancelAnimationFrame(raf); v.destroy(); viewRef.current = null; };
     }
 
     const decos = (state: EditorState): DecorationSet => {
@@ -387,10 +429,12 @@ export default function DiffViewer(props: Props) {
     });
     close(built.refs.length);
     setMarks(runs);
+    const restored = restore();
     const raf = requestAnimationFrame(() => {
-      if (ctxSize === "full" && first > 0) view.dispatch({ effects: EditorView.scrollIntoView(view.state.doc.line(first + 1).from, { y: "start", yMargin: 80 }) });
+      if (!restored && ctxSize === "full" && first > 0) view.dispatch({ effects: EditorView.scrollIntoView(view.state.doc.line(first + 1).from, { y: "start", yMargin: 80 }) });
     });
-    return () => { cancelAnimationFrame(raf); view.destroy(); viewRef.current = null; };
+    return () => { remember(); cancelAnimationFrame(raf); view.destroy(); viewRef.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [diff, mode, built, context, editable, wordDiff, dark, body, showImage, ctxSize]);
 
   const jump = (dir: 1 | -1) => {

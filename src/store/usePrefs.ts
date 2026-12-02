@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { DEFAULT_THEME } from "../lib/themes";
+import { DEFAULT_THEME, normalizeThemeId } from "../lib/themes";
 import type { GraphColumn, PullMode } from "../types/git";
 
 export const DEFAULT_COLUMNS: GraphColumn[] = [
@@ -92,6 +92,11 @@ export const usePrefs = create<PrefsStore>()(
     }),
     {
       name: "caesargit-prefs",
+      merge: (persisted, current) => {
+        const m = { ...current, ...(persisted as Partial<PrefsStore>) };
+        m.themeId = normalizeThemeId(m.themeId);
+        return m;
+      },
       partialize: (s) => ({
         themeId: s.themeId, accent: s.accent, checkUpdates: s.checkUpdates, zoom: s.zoom, defaultPull: s.defaultPull,
         autoFetchMinutes: s.autoFetchMinutes, showLeftPanel: s.showLeftPanel, showRightPanel: s.showRightPanel, tabsLayout: s.tabsLayout, vtabsWidth: s.vtabsWidth,

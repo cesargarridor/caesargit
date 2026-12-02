@@ -5,7 +5,7 @@
 :root {
   font-family: Inter, system-ui, sans-serif;
   color-scheme: dark;
-  /* valores de respaldo (GitKraken Dark); applyTheme() los sobrescribe al arrancar */
+  /* valores de respaldo (CaesarGit); applyTheme() los sobrescribe al arrancar */
   --c-app: 27 31 39; --c-panel: 35 41 51; --c-elev: 43 50 64; --c-line: 52 60 75; --c-text: 217 222 231;
   --c-gray-50: 217 222 231; --c-gray-100: 217 222 231; --c-gray-200: 196 201 210; --c-gray-300: 165 171 182;
   --c-gray-400: 135 142 155; --c-gray-500: 106 113 127; --c-gray-600: 80 87 100;
