@@ -8,6 +8,7 @@ import { laneColor } from "./GraphCell";
 import { pillRefName, type PillModel } from "./BranchPill";
 
 import { tx } from "../../lib/i18n";
+import { deleteBranchesFlow } from "../../lib/branchDelete";
 const st = () => useRepoStore.getState();
 export const LANE_COUNT = 10;
 
@@ -200,7 +201,7 @@ export function buildPillMenu(tab: RepoTab, pill: PillModel, row: GraphRow, open
     items.push({ label: tx("Create branch here…"), onClick: () => void gitActions.createBranch(row.commit.sha) });
     if (pill.local && !pill.head) {
       items.push({ label: tx("Delete branch"), danger: true, onClick: async () => {
-        if (await st().confirm({ title: tx("Borrar rama"), message: pill.label, confirmLabel: tx("Borrar"), danger: true })) await st().act("delete_branches", { names: [pill.label], force: true });
+        await deleteBranchesFlow([{ name: pill.label, summary: row.commit.subject }]);
       } });
     }
     if (!pill.local && pill.remotes[0]) {
