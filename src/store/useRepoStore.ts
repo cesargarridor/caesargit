@@ -25,6 +25,7 @@ export interface RepoTab {
   loading: boolean;
   loadingMore: boolean;
   busy: number; // operaciones de escritura en curso
+  net: number; // operaciones de red en curso (pull/fetch/push): las únicas que muestran la barra de carga
   syncing: number; // recargas del estado en curso (barra de carga)
   undo: UndoState;
   worktrees: Worktree[];
@@ -178,6 +179,9 @@ function optimisticStage(tab: RepoTab, cmd: string, args: Record<string, unknown
   };
 }
 
+/** Operaciones de red: lentas de verdad, las únicas que enseñan la barra de carga. */
+const NETWORK_CMDS = /^(pull|pullm|pullr|fetch|fetchall|push|pushf|push_branch|push_tag|push_all_tags|clone)/;
+
 const READ_ONLY = /^(get_|list_|search_|is_|blame_|file_history|last_commit_message|watch_|unwatch_|open_repo|resolve_conflict_preview|undo_state|bisect_status|flow_status|read_hook|show_file|read_file|compare_|create_patch|init_templates|check_merge|repo_stats|hook_templates|lfs_status|lfs_locks|open_in_|reveal_in_|run_difftool|run_mergetool|save_patch)/;
 
 type GraphFetchArgs = {
@@ -316,7 +320,7 @@ export const useRepoStore = create<RepoState>((set, get) => {
         }
         const tab: RepoTab = {
           info, status: null, rows: [], nextCursor: null, total: null, branches: [], tags: [],
-          stashes: [], selection: null, modal: null, loading: true, loadingMore: false, busy: 0, syncing: 0,
+          stashes: [], selection: null, modal: null, loading: true, loadingMore: false, busy: 0, net: 0, syncing: 0,
           undo: emptyUndo(), worktrees: [], submodules: [], remotes: [], graphFilter: emptyFilter(),
           selectedCommits: [], repoPrefs: getRepoPrefs(info.path), lastFetch: null,
         };
@@ -577,7 +581,8 @@ export const useRepoStore = create<RepoState>((set, get) => {
       if (!tab) throw { code: "not_a_repo", message: tx("No hay repositorio activo") } satisfies AppError;
       const id = tab.info.id;
       const write = !READ_ONLY.test(cmd);
-      if (write) patchTab(id, (t) => ({ busy: t.busy + 1 }));
+      const network = NETWORK_CMDS.test(cmd);
+      if (write) patchTab(id, (t) => ({ busy: t.busy + 1, net: t.net + (network ? 1 : 0) }));
       if (/^(stage_paths|unstage_paths|stage_all|unstage_all)$/.test(cmd)) {
         const o = optimisticStage(tab, cmd, args);
         if (o) patchTab(id, { status: o });
@@ -592,7 +597,7 @@ export const useRepoStore = create<RepoState>((set, get) => {
         throw err;
       } finally {
         if (write) {
-          patchTab(id, (t) => ({ busy: Math.max(0, t.busy - 1) }));
+          patchTab(id, (t) => ({ busy: Math.max(0, t.busy - 1), net: Math.max(0, t.net - (network ? 1 : 0)) }));
           void get().refresh(id, { light: LIGHT_CMDS.test(cmd) });
         }
       }

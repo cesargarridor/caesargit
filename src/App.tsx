@@ -150,11 +150,12 @@ function Toasts() {
   );
 }
 
-/** Barra fina animada bajo la toolbar mientras se carga o se escribe en el repo. */
+/** Barra fina animada bajo la toolbar durante pull/fetch/push (y la primera carga de un repo). */
 function LoadBar() {
   const active = useRepoStore((s) => {
     const t = s.tabs.find((x) => x.info.id === s.activeId);
-    return !!t && (t.loading || t.busy > 0 || t.syncing > 0 || t.loadingMore);
+    // Solo operaciones de red y la primera carga del repo; stage, commit, refrescos, etc. no la encienden.
+    return !!t && (t.net > 0 || (t.loading && t.rows.length === 0));
   });
   return (
     <div className="relative h-[3px] shrink-0 overflow-hidden bg-transparent" aria-hidden={!active}>
