@@ -272,7 +272,8 @@ export function ActionToolbar() {
 
   return (
     <>
-      <div className="flex h-[var(--h-toolbar)] shrink-0 items-center gap-0.5 border-b border-line bg-panel px-2">
+      <div className="grid h-[var(--h-toolbar)] shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-0.5 border-b border-line bg-panel px-2">
+        <div className="flex min-w-0 items-center gap-0.5">
         <button disabled={off} onClick={(e) => openSelector(e, "repo")} title={tx("Cambiar de repositorio")}
           className="flex h-8 max-w-[190px] items-center gap-1.5 rounded px-2 text-xs font-medium text-gray-100 hover:bg-elev disabled:opacity-40">
           <FolderGit2 size={15} className="shrink-0 text-gray-400" />
@@ -285,7 +286,9 @@ export function ActionToolbar() {
           <span className="truncate">{status?.branch ?? (status?.detached ? tx("detached") : "—")}</span>
           <ChevronDown size={11} className="shrink-0 text-gray-500" />
         </button>
-        <Divider />
+        </div>
+        {/* acciones centradas en la barra */}
+        <div className="flex items-center gap-0.5">
         <UndoRedoButtons />
         <Divider />
         <ToolBtn
@@ -311,7 +314,9 @@ export function ActionToolbar() {
           <ToolBtn icon={<Workflow size={17} strokeWidth={1.75} />} label={tx("Gitflow")} title={tx("Gitflow")} onMain={() => st().setModal({ kind: "gitflow" })} />
         )}
 
-        <div className="ml-auto flex items-center gap-1.5">
+        </div>
+
+        <div className="flex items-center justify-end gap-1.5">
           {status?.upstream && (
             <span className="font-mono text-[13px] text-gray-400" title={tx("Upstream: {0}", status.upstream)}>
               <span className={status.ahead ? "text-amber" : ""}>↑{status.ahead}</span>{" "}

@@ -42,7 +42,7 @@ const sortNodes = (n: TreeNode) =>
   [...n.children.values()].sort((a, b) => Number(b.children.size > 0 && !b.leaf) - Number(a.children.size > 0 && !a.leaf) || a.name.localeCompare(b.name));
 
 function Row(props: {
-  depth?: number; selected?: boolean; dim?: boolean; bold?: boolean; icon: React.ReactNode; label: React.ReactNode; right?: React.ReactNode;
+  depth?: number; selected?: boolean; dim?: boolean; bold?: boolean; current?: boolean; icon: React.ReactNode; label: React.ReactNode; right?: React.ReactNode;
   actions?: React.ReactNode; title?: string; dragSrc?: DragSource;
   onClick?: (e: React.MouseEvent) => void; onDoubleClick?: () => void; onContextMenu?: (e: React.MouseEvent) => void;
 }) {
@@ -51,7 +51,7 @@ function Row(props: {
     <div
       {...drop}
       className={`group row-h row-hover flex cursor-default items-center gap-1.5 pr-2 text-xs data-[drop-hot]:outline data-[drop-hot]:outline-1 data-[drop-hot]:outline-amber/70 ${props.selected ? "row-selected" : ""} ${props.dim ? "opacity-45" : ""} ${props.bold ? "font-semibold text-gray-50" : ""}`}
-      style={{ paddingLeft: 10 + (props.depth ?? 0) * 12 }}
+      style={{ paddingLeft: 10 + (props.depth ?? 0) * 12, ...(props.current ? { background: "rgba(63, 185, 80, 0.30)" } : {}) }}
       title={props.title}
       onPointerDown={(e) => { if (props.dragSrc) beginRefDrag(e, props.dragSrc); }}
       onClick={props.onClick} onDoubleClick={props.onDoubleClick}
@@ -197,6 +197,12 @@ export function Sidebar() {
     const wt = worktreeBranches.get(b.name);
     const upRemote = b.upstream ? remoteOfUpstream(b.upstream) : firstRemote;
     return [
+      { label: tx("Pull (fast-forward if possible)"), disabled: !b.upstream, onClick: () => (b.isHead ? void gitActions.pull() : void st().act("fast_forward_branch", { name: b.name })) },
+      { label: tx("Push"), onClick: () => (b.isHead ? void gitActions.push(false)
+        : void st().act("push_branch", { remote: upRemote, local: b.name, remoteBranch: b.upstream ? shortOf(b.upstream, upRemote) : b.name, force: false })) },
+      { label: tx("Set upstream"), disabled: remotesAll.length === 0,
+        children: remotesAll.map((r) => ({ label: r.name, checked: b.upstream === r.name, onClick: () => void st().act("set_upstream", { branch: b.name, remoteBranch: r.name }) })) },
+      { sep: true },
       { label: tx("Checkout"), disabled: b.isHead, onClick: () => void gitActions.checkout(b.name) },
       { label: tx("Merge {0} into {1}", b.name, current ?? "HEAD"), disabled: b.isHead, onClick: () => void st().act("merge_branch", { name: b.name, mode: "default" }) },
       { label: tx("Rebase {0} onto {1}", current ?? "HEAD", b.name), disabled: b.isHead, onClick: () => void st().act("rebase_onto", { name: b.name }) },
@@ -231,12 +237,7 @@ export function Sidebar() {
       ...refVisibility(b.name),
       { label: tx("Change branch color"), children: colorItems(b.name, branchColors[b.name]) },
       { sep: true },
-      { label: tx("Set upstream"), disabled: remotesAll.length === 0,
-        children: remotesAll.map((r) => ({ label: r.name, checked: b.upstream === r.name, onClick: () => void st().act("set_upstream", { branch: b.name, remoteBranch: r.name }) })) },
       ...(b.upstream ? [{ label: tx("Unset upstream ({0})", b.upstream), onClick: () => void st().act("unset_upstream", { branch: b.name }) } as CtxItem] : []),
-      { label: tx("Push"), onClick: () => (b.isHead ? void gitActions.push(false)
-        : void st().act("push_branch", { remote: upRemote, local: b.name, remoteBranch: b.upstream ? shortOf(b.upstream, upRemote) : b.name, force: false })) },
-      { label: tx("Pull"), disabled: !b.upstream, onClick: () => (b.isHead ? void gitActions.pull() : void st().act("fast_forward_branch", { name: b.name })) },
       { label: tx("Fetch"), onClick: () => void gitActions.fetch(true, false) },
       { sep: true },
       { label: tx("Copy branch name"), onClick: () => copy(b.name, "Nombre") },
@@ -404,9 +405,9 @@ export function Sidebar() {
   const soloTag = (name: string) => (soloRef === name ? <span className="ml-1 text-[11px] font-semibold uppercase text-amber">{tx("solo")}</span> : null);
 
   const localRow = (b: BranchInfo, depth: number, label?: string) => (
-    <Row key={"l:" + b.name} depth={depth} selected={sel.includes(b.name)} dim={hiddenRefs.includes(b.name)} bold={b.isHead}
+    <Row key={"l:" + b.name} depth={depth} selected={sel.includes(b.name)} dim={hiddenRefs.includes(b.name)} bold={b.isHead} current={b.isHead}
       title={b.upstream ? `${b.name} → ${b.upstream}` : b.name}
-      icon={b.isHead ? <Check size={12} className="shrink-0 text-amber" />
+      icon={b.isHead ? <Check size={12} className="shrink-0 text-git-added" strokeWidth={3} />
         : worktreeBranches.has(b.name) ? <FolderGit2 size={12} className="shrink-0 text-gray-400" /> : <GitBranch size={12} className="shrink-0 text-gray-500" />}
       label={<>{label ?? b.name}{soloTag(b.name)}</>}
       right={<span className="flex items-center gap-1">{colorDot(b.name)}
