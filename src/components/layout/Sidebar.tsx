@@ -10,6 +10,7 @@ import { ContextMenu, type CtxItem } from "./ContextMenu";
 import { LANE_COUNT, laneVar } from "../../lib/themes";
 import { beginRefDrag, dropAttrs, type DragSource } from "../graph/DragDropLayer";
 
+import { deleteBranchesFlow } from "../../lib/branchDelete";
 import { tx } from "../../lib/i18n";
 // Compatibilidad: otros componentes importaban estos símbolos desde aquí.
 export { ContextMenu, type CtxItem } from "./ContextMenu";
@@ -159,12 +160,7 @@ export function Sidebar() {
   const open = (e: React.MouseEvent, items: CtxItem[]) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, items }); };
   const select = (sha: string) => st().setSelection({ kind: "commit", sha });
   const confirmDelete = async (names: string[]) => {
-    const ok = await st().confirm({
-      title: names.length > 1 ? tx("Eliminar {0} ramas", names.length) : tx("Eliminar rama"),
-      message: names.length > 1 ? tx("Se eliminarán (aunque no estén fusionadas): {0}.", names.join(", ")) : tx("Se eliminará {0} aunque no esté fusionada.", names[0]),
-      confirmLabel: tx("Eliminar"), danger: true,
-    });
-    if (ok) { await st().act("delete_branches", { names, force: true }); setSel([]); }
+    if (await deleteBranchesFlow(names.map((name) => ({ name })))) setSel([]);
   };
 
   // ---------- secciones: visibilidad ----------

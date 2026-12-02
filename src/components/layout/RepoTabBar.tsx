@@ -6,7 +6,7 @@ import { usePrefs } from "../../store/usePrefs";
 import { useToolPrefs } from "../../store/useToolPrefs";
 import { ContextMenu, type CtxItem } from "./ContextMenu";
 import { tx } from "../../lib/i18n";
-const IS_MAC = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform);
+export const IS_MAC = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform);
 
 const conflictsOf = (t: { status?: { files: { conflicted?: boolean }[] } | null }) => t.status?.files.filter((f) => f.conflicted).length ?? 0;
 

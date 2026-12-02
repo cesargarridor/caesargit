@@ -84,7 +84,7 @@ export function BranchPill({ pill, lane, custom, onContext, onHover }: PillProps
       }}
       onContextMenu={(e) => { if (onContext) { e.preventDefault(); e.stopPropagation(); onContext(e, pill); } }}
       onMouseEnter={() => onHover?.(true)} onMouseLeave={() => onHover?.(false)}
-      className={`inline-flex min-w-0 max-w-full shrink items-center gap-1 rounded-[10px] border px-1.5 py-px font-mono text-[13px] leading-4 transition-shadow data-[drop-hot]:ring-2 data-[drop-hot]:ring-amber ${draggable ? "cursor-grab active:cursor-grabbing" : ""} ${pill.head ? "font-semibold" : ""}`}
+      className={`inline-flex select-none min-w-0 max-w-full shrink items-center gap-1 rounded-[10px] border px-1.5 py-px font-mono text-[13px] leading-4 transition-shadow data-[drop-hot]:ring-2 data-[drop-hot]:ring-amber ${draggable ? "cursor-grab active:cursor-grabbing" : ""} ${pill.head ? "font-semibold" : ""}`}
       style={style}
     >
       {pill.head && <Check size={11} strokeWidth={3} className="shrink-0" />}

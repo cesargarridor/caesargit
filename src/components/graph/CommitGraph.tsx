@@ -86,6 +86,7 @@ const Row = memo(function Row(p: RowProps) {
   return (
     <div
       data-drop-sha={c.sha} data-drop-branch={firstBranch}
+      onMouseDown={(e) => { if (e.detail > 1) e.preventDefault(); }} // el doble clic no selecciona texto
       onClick={(e) => p.onSelect(e, r)} onContextMenu={(e) => p.onMenu(e, r)}
       className={`absolute left-0 flex w-full cursor-default items-center text-xs transition-colors duration-100 data-[drop-hot]:bg-amber/20 ${
         p.selected ? "bg-amber/10 shadow-[inset_2px_0_0_rgb(var(--c-accent))]" : p.isMatch ? "bg-amber/5 hover:bg-elev/60" : "hover:bg-elev/60"
@@ -108,7 +109,7 @@ const Row = memo(function Row(p: RowProps) {
             );
           case "graph":
             return (
-              <div key="graph" style={colStyle(col)} className="h-full overflow-hidden">
+              <div key="graph" style={{ ...colStyle(col), overflow: "clip", overflowClipMargin: "9px" }} className="h-full">
                 <GraphCell
                   row={r} width={p.graphW} selected={p.selected} hoverLane={p.hoverLane} laneMap={p.laneMap}
                   connect={visible[i - 1]?.id === "ref" && pills.length > 0} onHoverLane={p.onHoverLane}

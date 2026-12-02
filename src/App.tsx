@@ -7,7 +7,7 @@ import { useRepoStore, toAppError, type DialogField, type DialogState } from "./
 import { usePrefs } from "./store/usePrefs";
 import { useToolPrefs } from "./store/useToolPrefs";
 import { useGitEvents } from "./hooks/useGitEvents";
-import { RepoTabBar, TopStrip } from "./components/layout/RepoTabBar";
+import { IS_MAC, RepoTabBar, TopStrip } from "./components/layout/RepoTabBar";
 import { ActionToolbar } from "./components/layout/ActionToolbar";
 import { Sidebar } from "./components/layout/Sidebar";
 import { StatusBar } from "./components/layout/StatusBar";
@@ -87,8 +87,20 @@ function DialogBody({ dialog }: { dialog: DialogState }) {
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-scrim/60 animate-fade-in"
       onKeyDown={(e) => { if (e.key === "Escape") close(null); }}>
       <div className="w-[420px] rounded-lg border border-line bg-elev p-5 shadow-2xl animate-pop-in">
-        <h2 className="mb-1 text-sm font-semibold text-gray-100">{dialog.title}</h2>
-        {dialog.message && <p className="mb-4 whitespace-pre-line break-words text-xs leading-relaxed text-gray-400">{dialog.message}</p>}
+        <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold text-gray-100">
+          {dialog.danger && <AlertTriangle size={15} className="shrink-0 text-git-deleted" />}{dialog.title}
+        </h2>
+        {dialog.message && <p className="mb-3 whitespace-pre-line break-words text-xs leading-relaxed text-gray-400">{dialog.message}</p>}
+        {dialog.details && dialog.details.length > 0 && (
+          <dl className="mb-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-md border border-line bg-app px-3 py-2.5 text-xs">
+            {dialog.details.map((d) => (
+              <div key={d.label} className="contents">
+                <dt className="text-gray-500">{d.label}</dt>
+                <dd className={`min-w-0 break-words font-mono ${d.warn ? "text-amber" : "text-gray-200"}`}>{d.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
         {dialog.fields.map(renderField)}
         <div className="mt-2 flex justify-end gap-2">
           <button className="rounded-md px-3 py-1.5 text-xs text-gray-300 hover:bg-line" onClick={() => close(null)}>{tx("Cancelar")}</button>
@@ -337,7 +349,7 @@ export default function App() {
   const showMain = !!tab && !newTabOpen;
   return (
     <div className="flex h-full flex-col bg-app text-gray-200">
-      {vertical ? <TopStrip /> : <RepoTabBar />}
+      {vertical ? (IS_MAC ? <TopStrip /> : null) : <RepoTabBar />}
       <div className="flex min-h-0 flex-1">
       {vertical && <RepoTabBar vertical />}
       <div className="flex min-w-0 flex-1 flex-col">

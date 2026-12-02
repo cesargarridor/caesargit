@@ -59,6 +59,8 @@ export interface DialogState {
   title: string;
   message?: string;
   fields: DialogField[];
+  /** filas «etiqueta: valor» con el detalle de lo que se va a hacer */
+  details?: { label: string; value: string; warn?: boolean }[];
   confirmLabel: string;
   danger: boolean;
   resolve: (v: Record<string, string> | null) => void;
@@ -142,8 +144,8 @@ interface RepoState {
   setSelection: (s: Selection) => void;
   setModal: (m: ModalState) => void;
   setPaletteOpen: (v: boolean) => void;
-  ask: (o: { title: string; message?: string; fields: DialogField[]; confirmLabel?: string; danger?: boolean }) => Promise<Record<string, string> | null>;
-  confirm: (o: { title: string; message?: string; confirmLabel?: string; danger?: boolean }) => Promise<boolean>;
+  ask: (o: { title: string; message?: string; fields: DialogField[]; details?: DialogState["details"]; confirmLabel?: string; danger?: boolean }) => Promise<Record<string, string> | null>;
+  confirm: (o: { title: string; message?: string; details?: DialogState["details"]; confirmLabel?: string; danger?: boolean }) => Promise<boolean>;
   closeDialog: (v: Record<string, string> | null) => void;
   toast: (text: string, kind?: Toast["kind"]) => void;
   dismissToast: (id: number) => void;
@@ -678,7 +680,7 @@ export const useRepoStore = create<RepoState>((set, get) => {
       new Promise((resolve) => {
         set({
           dialog: {
-            title: o.title, message: o.message, fields: o.fields,
+            title: o.title, message: o.message, fields: o.fields, details: o.details,
             confirmLabel: o.confirmLabel ?? tx("Aceptar"), danger: o.danger ?? false, resolve,
           },
         });
