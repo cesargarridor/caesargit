@@ -105,8 +105,56 @@ fn lock() -> std::sync::MutexGuard<'static, State> {
                 g.trusted = f.trusted.into_iter().map(|e| (e.path, e.fp)).collect();
             }
         }
+        g.session = take_handoff();
     }
     g
+}
+
+/// Aceptaciones «solo esta vez» que se entregan al nuevo proceso tras reiniciar por una actualización.
+#[derive(Serialize, Deserialize)]
+struct Handoff {
+    /// Segundos desde la época: pasado `HANDOFF_TTL` el archivo se ignora.
+    at: u64,
+    trusted: Vec<StoreEntry>,
+}
+
+/// Validez del traspaso: el reinicio de una actualización tarda segundos.
+const HANDOFF_TTL: u64 = 10 * 60;
+
+fn now_secs() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+fn handoff_path() -> Option<PathBuf> {
+    store_path().map(|p| p.with_file_name("session-trust.json"))
+}
+
+/// Antes de reiniciar para actualizar: guarda las aceptaciones de esta sesión (repos abiertos que el usuario aceptó «solo esta
+/// vez») para que la app nueva reabra las pestañas sin preguntar otra vez. Solo vale 10 minutos y se borra al leerlo.
+/// Seguridad: se guarda la huella (hooks/filtros/config peligrosa) con que se aceptó; si el repo cambió entre tanto, la huella
+/// ya no coincide y se vuelve a preguntar como siempre.
+pub fn save_session_handoff() {
+    let Some(p) = handoff_path() else { return };
+    let entries: Vec<StoreEntry> = lock().session.iter().map(|(path, fp)| StoreEntry { path: path.clone(), fp: fp.clone() }).collect();
+    if entries.is_empty() {
+        let _ = std::fs::remove_file(p);
+        return;
+    }
+    if let Ok(text) = serde_json::to_string(&Handoff { at: now_secs(), trusted: entries }) {
+        let _ = std::fs::write(p, text);
+    }
+}
+
+/// Lee (y borra) el traspaso del reinicio anterior. Vacío si no existe, está caducado o es ilegible.
+fn take_handoff() -> HashMap<String, String> {
+    let Some(p) = handoff_path() else { return HashMap::new() };
+    let text = std::fs::read_to_string(&p);
+    let _ = std::fs::remove_file(&p);
+    let Ok(h) = text.map_err(|_| ()).and_then(|t| serde_json::from_str::<Handoff>(&t).map_err(|_| ())) else { return HashMap::new() };
+    if now_secs().saturating_sub(h.at) > HANDOFF_TTL {
+        return HashMap::new();
+    }
+    h.trusted.into_iter().map(|e| (e.path, e.fp)).collect()
 }
 
 fn persist(trusted: &HashMap<String, String>) {

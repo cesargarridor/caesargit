@@ -58,5 +58,7 @@ pub async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
         .await
         .map_err(|e| format!("No se pudo instalar la actualización: {e}"))?;
 
+    // Los repos aceptados «solo esta vez» se reabren sin preguntar en la app nueva (con la misma huella de seguridad).
+    crate::security::repo_trust::save_session_handoff();
     app.restart()
 }
