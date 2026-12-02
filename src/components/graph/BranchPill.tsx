@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Archive, Check, Cloud, Monitor, Tag } from "lucide-react";
 import { laneColor } from "./GraphCell";
 import { beginRefDrag, dropAttrs } from "./DragDropLayer";
@@ -109,7 +110,15 @@ export function PillGroup({
   /** línea de conexión pill -> nodo */
   connect: boolean;
 }) {
-  const [tip, setTip] = useState<{ x: number; y: number } | null>(null);
+  const [open, setOpen] = useState<{ x: number; y: number } | null>(null);
+  const chip = useRef<HTMLSpanElement>(null);
+  const timer = useRef<number>();
+  const show = () => {
+    window.clearTimeout(timer.current);
+    const r = chip.current?.getBoundingClientRect();
+    if (r) setOpen({ x: r.left, y: r.bottom + 6 });
+  };
+  const hide = () => { window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setOpen(null), 140); };
   if (pills.length === 0) return null;
   const first = pills[0];
   const rest = pills.slice(1);
@@ -119,19 +128,66 @@ export function PillGroup({
       <BranchPill pill={first} lane={lane} custom={custom(first)} onContext={onContext} onHover={(on) => onHoverLane(on ? lane : null)} />
       {rest.length > 0 && (
         <span
-          className="shrink-0 cursor-default rounded-[10px] bg-elev px-1.5 font-mono text-[12px] leading-4 text-gray-400 ring-1 ring-line"
-          onMouseEnter={(e) => { const r = e.currentTarget.getBoundingClientRect(); setTip({ x: r.left, y: r.bottom + 4 }); }}
-          onMouseLeave={() => setTip(null)}
+          ref={chip}
+          className="shrink-0 cursor-default rounded-[10px] bg-elev px-1.5 font-mono text-[12px] leading-4 text-gray-400 ring-1 ring-line transition-colors hover:text-amber hover:ring-amber/60"
+          onMouseEnter={show}
+          onMouseLeave={hide}
         >
           +{rest.length}
         </span>
       )}
       {connect && <span className="h-px min-w-1 flex-1" style={{ background: laneColor(custom(first) ?? lane), opacity: 0.55 }} />}
-      {tip && (
-        <div className="pointer-events-none fixed z-[80] flex max-w-[280px] flex-col gap-1 rounded-md border border-line bg-elev p-2 shadow-pop" style={{ left: tip.x, top: tip.y }}>
-          {pills.map((p) => <BranchPill key={p.key} pill={p} lane={lane} custom={custom(p)} />)}
-        </div>
+      {open && (
+        <RefsPopover at={open} pills={pills} lane={lane} custom={custom} onContext={onContext} onEnter={() => window.clearTimeout(timer.current)} onLeave={hide} />
       )}
     </div>
+  );
+}
+
+const KIND_LABEL = (p: PillModel) => (p.stash ? "Stash" : p.tag ? "Tag" : p.local && p.remotes.length ? "Local + remota" : p.local ? "Local" : "Remota");
+
+/** Lista flotante con todas las refs de un commit. Va en un portal (fuera de las filas virtualizadas/transformadas) y se mantiene dentro de la ventana. */
+function RefsPopover({ at, pills, lane, custom, onContext, onEnter, onLeave }: {
+  at: { x: number; y: number };
+  pills: PillModel[];
+  lane: number;
+  custom: (p: PillModel) => number | undefined;
+  onContext: (e: React.MouseEvent, p: PillModel) => void;
+  onEnter: () => void;
+  onLeave: () => void;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState({ left: at.x, top: at.y, ready: false });
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const w = el.offsetWidth, h = el.offsetHeight, m = 8;
+    const left = Math.min(Math.max(m, at.x), window.innerWidth - w - m);
+    let top = at.y;
+    if (top + h > window.innerHeight - m) top = Math.max(m, at.y - h - 32); // sin sitio abajo: se abre hacia arriba
+    setPos({ left, top, ready: true });
+  }, [at.x, at.y, pills.length]);
+  return createPortal(
+    <div
+      ref={box}
+      onMouseEnter={onEnter}
+      onMouseLeave={onLeave}
+      className="fixed z-[200] flex w-max min-w-[220px] max-w-[min(360px,calc(100vw-16px))] flex-col overflow-hidden rounded-lg border border-line bg-panel shadow-pop"
+      style={{ left: pos.left, top: pos.top, opacity: pos.ready ? 1 : 0, transition: "opacity .12s" }}
+    >
+      <div className="border-b border-line bg-elev px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+        {pills.length} referencias en este commit
+      </div>
+      <div className="thin-scroll flex max-h-[min(50vh,320px)] flex-col gap-0.5 overflow-y-auto p-1.5">
+        {pills.map((p) => (
+          <div key={p.key} className="flex items-center justify-between gap-3 rounded px-1.5 py-1 hover:bg-elev">
+            <BranchPill pill={p} lane={lane} custom={custom(p)} onContext={onContext} />
+            <span className="shrink-0 text-[11px] text-gray-500">{KIND_LABEL(p)}</span>
+          </div>
+        ))}
+      </div>
+      <div className="border-t border-line px-3 py-1 text-[11px] text-gray-500">Doble clic: checkout · clic derecho: más opciones</div>
+    </div>,
+    document.body,
   );
 }
