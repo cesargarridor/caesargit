@@ -994,6 +994,33 @@ pub async fn apply_lines(repo_path: String, path: String, hunk_index: u32, line_
     .await
 }
 
+/// Stage/unstage de selecciones concretas: líneas enteras y/o partes de una línea (por caracteres).
+#[tauri::command]
+pub async fn apply_selection(repo_path: String, path: String, hunk_index: u32, selections: Vec<patcher::LineSel>, action: String) -> Result<()> {
+    let r = root(&repo_path).await?;
+    let rel = path_guard::safe_rel(&r, &path)?;
+    let unstage = match action.as_str() {
+        "stage" => false,
+        "unstage" => true,
+        _ => return Err(AppError::invalid_arg("acción no válida (stage|unstage)")),
+    };
+    tracked(&r, if unstage { "Unstage selección" } else { "Stage selección" }, async {
+        if !unstage {
+            ensure_tracked(&r, &rel).await?;
+        }
+        let file = worktree_diff(&r, &rel, unstage, false, None).await?;
+        let patch = patcher::build_selection_patch(&file, hunk_index as usize, &selections, unstage).map_err(AppError::invalid_arg)?;
+        let mut a = vec!["apply", "--cached", "--recount"];
+        if unstage {
+            a.push("--reverse");
+        }
+        a.push("-");
+        executor::write_stdin(&r, &a, patch.as_bytes()).await?;
+        Ok(())
+    })
+    .await
+}
+
 // ---------------------------------------------------------------- commit
 
 #[tauri::command]

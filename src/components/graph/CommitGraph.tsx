@@ -49,6 +49,8 @@ function wipSummary(tab: RepoTab) {
   return { n: files.length, a, m, d };
 }
 
+const NO_HOVER = () => {};
+
 interface RowProps {
   row: GraphRow;
   columns: GraphColumn[];
@@ -112,7 +114,7 @@ const Row = memo(function Row(p: RowProps) {
               <div key="graph" style={{ ...colStyle(col), overflow: "clip", overflowClipMargin: "9px" }} className="h-full">
                 <GraphCell
                   row={r} width={p.graphW} selected={p.selected} hoverLane={p.hoverLane} laneMap={p.laneMap}
-                  connect={visible[i - 1]?.id === "ref" && pills.length > 0} onHoverLane={p.onHoverLane}
+                  connect={visible[i - 1]?.id === "ref" && pills.length > 0} onHoverLane={NO_HOVER}
                 />
               </div>
             );
@@ -183,7 +185,15 @@ export function CommitGraph() {
   const [menu, setMenu] = useState<CommitMenuState | null>(null);
   const [reset, setReset] = useState<{ sha: string; short: string } | null>(null);
   const [color, setColor] = useState<{ x: number; y: number; name: string } | null>(null);
-  const [hoverLane, setHoverLane] = useState<number | null>(null);
+  const [hoverLane, setHoverLaneNow] = useState<number | null>(null);
+  // El resto de commits solo se atenúa tras 1 s con el ratón sobre la etiqueta de la rama; al salir se restablece al instante
+  const hoverTimer = useRef<number | undefined>(undefined);
+  const setHoverLane = useCallback((lane: number | null) => {
+    window.clearTimeout(hoverTimer.current);
+    if (lane === null) setHoverLaneNow(null);
+    else hoverTimer.current = window.setTimeout(() => setHoverLaneNow(lane), 1000);
+  }, []);
+  useEffect(() => () => window.clearTimeout(hoverTimer.current), []);
   const search = useGraphSearch();
   const rows = tab?.rows ?? [];
 

@@ -150,6 +150,7 @@ pub fn run() {
             git::commands::get_commit_detail,
             git::commands::apply_hunk,
             git::commands::apply_lines,
+            git::commands::apply_selection,
             git::commands::commit,
             git::commands::last_commit_message,
             git::commands::undo_last_commit,

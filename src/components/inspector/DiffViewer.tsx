@@ -41,7 +41,11 @@ interface Props {
   onClose?: () => void;
   onHunkAction?: (hunkIndex: number, action: HunkAction) => void;
   onLinesAction?: (hunkIndex: number, lineIndices: number[], action: "stage" | "unstage") => void;
+  /** stage/unstage de lo seleccionado con el ratón: líneas enteras o partes de una línea (offsets en caracteres) */
+  onSelectionAction?: (hunkIndex: number, selections: TextSel[], action: "stage" | "unstage") => void;
 }
+
+export interface TextSel { index: number; from?: number; to?: number }
 
 interface LineRef { hunk: number; idx: number } // idx -1 = cabecera
 
@@ -186,6 +190,7 @@ function DiffViewerInner(props: Props) {
   const dark = useEditorDark();
   const [cur, setCur] = useState(0);
   const [selCount, setSelCount] = useState(0);
+  const [pick, setPick] = useState<{ hunk: number; sels: TextSel[] } | null>(null);
   const [body, setBody] = useState<"diff" | "file" | "edit">("diff");
   const [fileText, setFileText] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -284,6 +289,7 @@ function DiffViewerInner(props: Props) {
     mergeRef.current = null;
     selHunk.current = null;
     setSelCount(0);
+    setPick(null);
     setCur(0);
     setTotal(diff.hunks.length);
     setMarks([]);
@@ -454,6 +460,54 @@ function DiffViewerInner(props: Props) {
     setCur(next);
   };
 
+  // Selección de texto con el ratón (vista Hunk): se traduce a líneas enteras y/o partes de línea del hunk
+  useEffect(() => {
+    if (!editable || body !== "diff" || mode !== "hunk") { setPick(null); return; }
+    let raf = 0;
+    const calc = () => {
+      const v = viewRef.current;
+      const s = window.getSelection();
+      if (!v || !s || s.rangeCount === 0 || s.isCollapsed) { setPick(null); return; }
+      const r = s.getRangeAt(0);
+      if (!v.contentDOM.contains(r.startContainer) || !v.contentDOM.contains(r.endContainer)) { setPick(null); return; }
+      let a: number; let b: number;
+      try { a = v.posAtDOM(r.startContainer, r.startOffset); b = v.posAtDOM(r.endContainer, r.endOffset); } catch { setPick(null); return; }
+      if (b < a) [a, b] = [b, a];
+      const doc = v.state.doc;
+      const l1 = doc.lineAt(a).number;
+      const l2 = doc.lineAt(b).number;
+      let hunk = -1;
+      const sels: TextSel[] = [];
+      for (let ln = l1; ln <= l2; ln++) {
+        const ref = built.refs[ln - 1];
+        if (!ref || ref.idx < 0) continue;
+        if (diff.hunks[ref.hunk].lines[ref.idx].kind === "ctx") continue;
+        if (hunk < 0) hunk = ref.hunk; else if (ref.hunk !== hunk) break;
+        const line = doc.line(ln);
+        const cs = line.from + 1; // el primer carácter de la línea es el signo +/-
+        const text = line.text.slice(1);
+        const from = Math.max(a, cs) - cs;
+        const to = Math.min(b, line.to) - cs;
+        if (text.length === 0) { if (a <= line.to && b >= line.from + 1) sels.push({ index: ref.idx }); continue; }
+        if (to <= from) continue;
+        if (from <= 0 && to >= text.length) sels.push({ index: ref.idx });
+        else sels.push({ index: ref.idx, from: Array.from(text.slice(0, from)).length, to: Array.from(text.slice(0, to)).length });
+      }
+      setPick(sels.length > 0 ? { hunk, sels } : null);
+    };
+    const onChange = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(calc); };
+    document.addEventListener("selectionchange", onChange);
+    return () => { document.removeEventListener("selectionchange", onChange); cancelAnimationFrame(raf); };
+  }, [editable, body, mode, built, diff]);
+
+  const doSelection = (action: "stage" | "unstage") => {
+    if (!pick) return;
+    const p = pick;
+    window.getSelection()?.removeAllRanges();
+    setPick(null);
+    props.onSelectionAction?.(p.hunk, p.sels, action);
+  };
+
   const doLines = (action: "stage" | "unstage") => {
     const v = viewRef.current;
     if (!v || selHunk.current === null) return;
@@ -533,6 +587,13 @@ function DiffViewerInner(props: Props) {
         {selCount > 0 && editable && body === "diff" && mode === "hunk" && (
           <button className="rounded bg-amber px-2 py-0.5 font-medium text-onacc hover:bg-amber-hover" onClick={() => doLines(context === "staged" ? "unstage" : "stage")}>
             {context === "staged" ? tx("Unstage") : tx("Stage")} {tx("Selected Lines (")}{selCount})
+          </button>
+        )}
+        {pick && editable && body === "diff" && mode === "hunk" && props.onSelectionAction && (
+          <button className="rounded bg-amber px-2 py-0.5 font-medium text-onacc hover:bg-amber-hover" onMouseDown={(e) => e.preventDefault()}
+            title={tx("Solo se incluye el texto que has seleccionado, aunque sea parte de una línea")}
+            onClick={() => doSelection(context === "staged" ? "unstage" : "stage")}>
+            {context === "staged" ? tx("Unstage Selection") : tx("Stage Selection")}
           </button>
         )}
         {body === "edit" && (

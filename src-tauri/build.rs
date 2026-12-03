@@ -8,6 +8,8 @@ fn main() {
         "app_version",
         "apply_hunk",
         "apply_lines",
+        "apply_selection",
+        "set_git_path",
         "apply_patch",
         "bisect_mark",
         "bisect_reset",
