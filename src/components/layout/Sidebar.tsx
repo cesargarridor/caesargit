@@ -80,7 +80,7 @@ function Section(props: {
   // Como en GitKraken: las secciones abiertas van arriba (con su propio scroll si no caben), el espacio sobrante queda
   // en medio y las plegadas se «bajan» al fondo del panel. Se hace con `order` de flexbox: no cambia el orden del código.
   return (
-    <div className={`flex flex-col ${isOpen ? "min-h-0 shrink" : "shrink-0"}`} style={{ order: isOpen ? 0 : 2 }}>
+    <div className={`flex flex-col ${isOpen ? "min-h-[112px] shrink overflow-hidden" : "shrink-0"}`} style={{ order: isOpen ? 0 : 2 }}>
       <button
         className="flex h-9 w-full shrink-0 items-center gap-2 border-t border-line/70 px-3 text-[12px] font-bold uppercase tracking-wider text-gray-200 hover:bg-elev/50"
         onClick={() => setOpen(!isOpen)} onContextMenu={(e) => { e.stopPropagation(); props.onMenu(e); }}>
