@@ -16,6 +16,8 @@
     "allow-app-version",
     "allow-apply-hunk",
     "allow-apply-lines",
+    "allow-apply-selection",
+    "allow-set-git-path",
     "allow-apply-patch",
     "allow-bisect-mark",
     "allow-bisect-reset",

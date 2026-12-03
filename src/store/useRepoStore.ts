@@ -167,7 +167,7 @@ export function toAppError(e: unknown): AppError {
 }
 
 /** Comandos que solo tocan el working tree / índice: basta recargar el estado, no el grafo. */
-const LIGHT_CMDS = /^(stage_paths|unstage_paths|stage_all|unstage_all|apply_hunk|apply_lines|discard_paths|discard_all|clean_untracked|write_file|ignore_pattern|ignore_path)$/;
+const LIGHT_CMDS = /^(stage_paths|unstage_paths|stage_all|unstage_all|apply_hunk|apply_lines|apply_selection|discard_paths|discard_all|clean_untracked|write_file|ignore_pattern|ignore_path)$/;
 
 /** Refleja al instante el stage/unstage en la lista local (luego confirma git status). */
 function optimisticStage(tab: RepoTab, cmd: string, args: Record<string, unknown>): RepoStatus | null {

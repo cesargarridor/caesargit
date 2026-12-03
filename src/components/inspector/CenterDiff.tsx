@@ -3,7 +3,7 @@ import { Pencil, X } from "lucide-react";
 import { useRepoStore } from "../../store/useRepoStore";
 import { useCenterDiff } from "../../store/useCenterDiff";
 import type { DiffFile } from "../../types/git";
-import DiffViewer from "./DiffViewer";
+import DiffViewer, { type TextSel } from "./DiffViewer";
 import { DiffSkeleton } from "../layout/Visuals";
 import { baseName, diffArgs, useDiffPrefs } from "./fileUtils";
 
@@ -78,6 +78,11 @@ export default function CenterDiff() {
     await act("apply_lines", { path: t.path, hunkIndex, lineIndices, action });
   }, [t, act]);
 
+  const onSelection = useCallback(async (hunkIndex: number, selections: TextSel[], action: "stage" | "unstage") => {
+    if (!t || t.kind !== "wip") return;
+    await act("apply_selection", { path: t.path, hunkIndex, selections, action });
+  }, [t, act]);
+
   if (!t) return null;
   const { dir, name } = baseName(t.path);
   const isWip = t.kind === "wip";
@@ -111,6 +116,7 @@ export default function CenterDiff() {
             onClose={close}
             onHunkAction={isWip ? onHunk : undefined}
             onLinesAction={isWip ? onLines : undefined}
+            onSelectionAction={isWip ? onSelection : undefined}
           />
         ) : <div className="p-6 text-center text-xs text-gray-500">{tx("No se pudo cargar el diff.")}</div>}
       </div>

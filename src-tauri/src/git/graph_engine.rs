@@ -28,7 +28,7 @@ fn free_lane(lanes: &mut Vec<Option<(String, u32)>>) -> usize {
     }
 }
 
-/// Calcula filas para `commits` (topo-order, hijos antes que padres), continuando desde `state`.
+/// Calcula filas para `commits` (por fecha de autor, más recientes primero, y siempre hijos antes que padres), continuando desde `state`.
 pub fn compute_rows(commits: &[CommitNode], state: &mut LaneState) -> Vec<GraphRow> {
     let mut rows = Vec::with_capacity(commits.len());
     for c in commits {
@@ -239,7 +239,7 @@ async fn log_slice(repo: &Path, skip: u32, count: u32, f: &GraphFilter, stashes:
     let skip_a = format!("--skip={skip}");
     let max_a = format!("--max-count={count}");
     let mut args: Vec<String> =
-        vec!["log".into(), "--topo-order".into(), "--parents".into(), "--decorate=short".into(), LOG_FORMAT.into(), skip_a, max_a];
+        vec!["log".into(), "--author-date-order".into(), "--parents".into(), "--decorate=short".into(), LOG_FORMAT.into(), skip_a, max_a];
     if f.include_refs.is_empty() {
         // Los stashes solo salen como nodos propios (`include_stashes`), nunca con sus commits internos.
         args.push("--exclude=refs/stash".into());
@@ -447,6 +447,30 @@ mod tests {
         assert_eq!(v[0].refs[0].name, "main");
         assert!(!v[0].refs.iter().any(|r| r.name == "HEAD"));
         assert!(v[1].parents.is_empty());
+    }
+
+    #[tokio::test]
+    async fn orden_por_fecha() {
+        // main: m1 (día 1) -> m2 (día 10); feat sale de m1: f1 (día 5) -> f2 (día 8). Debe salir por fecha, no agrupado por rama.
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path();
+        let g = |a: &[&str], date: &str| {
+            let s = std::process::Command::new("git")
+                .args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(a).current_dir(p)
+                .env("GIT_AUTHOR_DATE", date).env("GIT_COMMITTER_DATE", date).output().unwrap();
+            assert!(s.status.success(), "{:?}", a);
+        };
+        let day = |n: u32| format!("2026-01-{n:02}T12:00:00");
+        g(&["init", "-q", "-b", "main"], &day(1));
+        g(&["commit", "-q", "--allow-empty", "-m", "m1"], &day(1));
+        g(&["checkout", "-q", "-b", "feat"], &day(1));
+        g(&["commit", "-q", "--allow-empty", "-m", "f1"], &day(5));
+        g(&["commit", "-q", "--allow-empty", "-m", "f2"], &day(8));
+        g(&["checkout", "-q", "main"], &day(8));
+        g(&["commit", "-q", "--allow-empty", "-m", "m2"], &day(10));
+        let page = get_graph(p, 0, 50, false, &GraphFilter::default()).await.unwrap();
+        let orden: Vec<String> = page.rows.iter().filter(|r| !r.is_wip).map(|r| r.commit.subject.clone()).collect();
+        assert_eq!(orden, vec!["m2", "f2", "f1", "m1"]);
     }
 
     #[tokio::test]
