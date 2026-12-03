@@ -245,6 +245,8 @@ function DiffViewerInner(props: Props) {
     const orig: string[] = [];
     const mod: string[] = [];
     const origNums: string[] = [];
+    const origRefs: (LineRef | null)[] = [];
+    const modRefs: (LineRef | null)[] = [];
     const modNums: string[] = [];
     // Diferencias EXACTAS (las de git) como rangos de caracteres en cada texto. Se las damos al editor en vez de dejar que
     // las calcule: con el archivo completo (miles de líneas) su algoritmo se rinde y marca como cambiado todo lo que hay
@@ -261,18 +263,18 @@ function DiffViewerInner(props: Props) {
       if (kind === "del") { oOff += len; run.toA = oOff; } else { mOff += len; run.toB = mOff; }
     };
     diff.hunks.forEach((h, hi) => {
-      if (hi > 0) { orig.push("⋯"); mod.push("⋯"); origNums.push("⋯"); modNums.push("⋯"); advance("ctx", "⋯"); }
-      for (const l of h.lines) {
-        if (l.kind !== "add") { orig.push(l.content); origNums.push(String(l.oldNo ?? "")); }
-        if (l.kind !== "del") { mod.push(l.content); modNums.push(String(l.newNo ?? "")); }
+      if (hi > 0) { orig.push("⋯"); mod.push("⋯"); origNums.push("⋯"); modNums.push("⋯"); origRefs.push(null); modRefs.push(null); advance("ctx", "⋯"); }
+      h.lines.forEach((l, li) => {
+        if (l.kind !== "add") { orig.push(l.content); origNums.push(String(l.oldNo ?? "")); origRefs.push({ hunk: hi, idx: li }); }
+        if (l.kind !== "del") { mod.push(l.content); modNums.push(String(l.newNo ?? "")); modRefs.push({ hunk: hi, idx: li }); }
         advance(l.kind, l.content);
-      }
+      });
     });
     flush();
     const origText = orig.join("\n");
     const modText = mod.join("\n");
     const exact = changes.map((c) => new Change(Math.min(c.fromA, origText.length), Math.min(c.toA, origText.length), Math.min(c.fromB, modText.length), Math.min(c.toB, modText.length)));
-    return { text: lines.join("\n"), refs, nums, starts, orig: origText, mod: modText, origNums, modNums, exact };
+    return { text: lines.join("\n"), refs, nums, starts, orig: origText, mod: modText, origNums, modNums, origRefs, modRefs, exact };
   }, [diff]);
   hunkStarts.current = built.starts;
 
@@ -460,16 +462,34 @@ function DiffViewerInner(props: Props) {
     setCur(next);
   };
 
-  // Selección de texto con el ratón (vista Hunk): se traduce a líneas enteras y/o partes de línea del hunk
+  // Selección de texto con el ratón (vistas Hunk, Split e Inline): se traduce a líneas enteras y/o partes de línea del hunk
   useEffect(() => {
-    if (!editable || body !== "diff" || mode !== "hunk") { setPick(null); return; }
+    if (!editable || body !== "diff") { setPick(null); return; }
     let raf = 0;
+    type Src = { view: EditorView; refs: (LineRef | null)[]; prefix: number };
+    const sources = (): Src[] => {
+      if (mode === "hunk") return viewRef.current ? [{ view: viewRef.current, refs: built.refs, prefix: 1 }] : [];
+      if (mode === "split") return mergeRef.current ? [{ view: mergeRef.current.a, refs: built.origRefs, prefix: 0 }, { view: mergeRef.current.b, refs: built.modRefs, prefix: 0 }] : [];
+      return viewRef.current ? [{ view: viewRef.current, refs: built.modRefs, prefix: 0 }] : [];
+    };
+    // pareja de una línea (la k-ésima borrada con la k-ésima añadida de su bloque de cambios)
+    const partnerOf = (hunk: number, idx: number): number => {
+      const ls = diff.hunks[hunk].lines;
+      let s0 = idx; while (s0 > 0 && ls[s0 - 1].kind !== "ctx") s0--;
+      let e0 = idx; while (e0 + 1 < ls.length && ls[e0 + 1].kind !== "ctx") e0++;
+      const dels: number[] = []; const adds: number[] = [];
+      for (let i = s0; i <= e0; i++) (ls[i].kind === "del" ? dels : adds).push(i);
+      const k = ls[idx].kind === "del" ? dels.indexOf(idx) : adds.indexOf(idx);
+      const other = ls[idx].kind === "del" ? adds : dels;
+      return other[k] ?? -1;
+    };
     const calc = () => {
-      const v = viewRef.current;
       const s = window.getSelection();
-      if (!v || !s || s.rangeCount === 0 || s.isCollapsed) { setPick(null); return; }
+      if (!s || s.rangeCount === 0 || s.isCollapsed) { setPick(null); return; }
       const r = s.getRangeAt(0);
-      if (!v.contentDOM.contains(r.startContainer) || !v.contentDOM.contains(r.endContainer)) { setPick(null); return; }
+      const src = sources().find((x) => x.view.contentDOM.contains(r.startContainer) && x.view.contentDOM.contains(r.endContainer));
+      if (!src) { setPick(null); return; }
+      const v = src.view;
       let a: number; let b: number;
       try { a = v.posAtDOM(r.startContainer, r.startOffset); b = v.posAtDOM(r.endContainer, r.endOffset); } catch { setPick(null); return; }
       if (b < a) [a, b] = [b, a];
@@ -479,19 +499,27 @@ function DiffViewerInner(props: Props) {
       let hunk = -1;
       const sels: TextSel[] = [];
       for (let ln = l1; ln <= l2; ln++) {
-        const ref = built.refs[ln - 1];
+        const ref = src.refs[ln - 1];
         if (!ref || ref.idx < 0) continue;
         if (diff.hunks[ref.hunk].lines[ref.idx].kind === "ctx") continue;
         if (hunk < 0) hunk = ref.hunk; else if (ref.hunk !== hunk) break;
         const line = doc.line(ln);
-        const cs = line.from + 1; // el primer carácter de la línea es el signo +/-
-        const text = line.text.slice(1);
+        const cs = line.from + src.prefix; // en la vista Hunk el primer carácter es el signo +/-
+        const text = line.text.slice(src.prefix);
         const from = Math.max(a, cs) - cs;
         const to = Math.min(b, line.to) - cs;
-        if (text.length === 0) { if (a <= line.to && b >= line.from + 1) sels.push({ index: ref.idx }); continue; }
+        if (text.length === 0) { if (src.prefix ? (a <= line.to && b >= line.from + 1) : ln < l2) sels.push({ index: ref.idx }); continue; }
         if (to <= from) continue;
         if (from <= 0 && to >= text.length) sels.push({ index: ref.idx });
         else sels.push({ index: ref.idx, from: Array.from(text.slice(0, from)).length, to: Array.from(text.slice(0, to)).length });
+      }
+      // En Split/Inline, una línea modificada se ve como pareja (antes | después): al elegirla entera se incluye su otro lado
+      if (mode !== "hunk" && hunk >= 0) {
+        for (const x of [...sels]) {
+          if (x.from !== undefined) continue;
+          const o = partnerOf(hunk, x.index);
+          if (o >= 0 && !sels.some((y) => y.index === o)) sels.push({ index: o });
+        }
       }
       setPick(sels.length > 0 ? { hunk, sels } : null);
     };
@@ -589,7 +617,7 @@ function DiffViewerInner(props: Props) {
             {context === "staged" ? tx("Unstage") : tx("Stage")} {tx("Selected Lines (")}{selCount})
           </button>
         )}
-        {pick && editable && body === "diff" && mode === "hunk" && props.onSelectionAction && (
+        {pick && editable && body === "diff" && props.onSelectionAction && (
           <button className="rounded bg-amber px-2 py-0.5 font-medium text-onacc hover:bg-amber-hover" onMouseDown={(e) => e.preventDefault()}
             title={tx("Solo se incluye el texto que has seleccionado, aunque sea parte de una línea")}
             onClick={() => doSelection(context === "staged" ? "unstage" : "stage")}>

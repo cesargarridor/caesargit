@@ -301,7 +301,10 @@ export default function App() {
   const globalLeft = usePrefs((s) => s.showLeftPanel);
   const globalRight = usePrefs((s) => s.showRightPanel);
   const vertical = usePrefs((s) => s.tabsLayout) === "left";
-  const showLeft = !vertical && (tab?.repoPrefs.showLeftPanel ?? globalLeft);
+  const refsPanel = usePrefs((s) => s.refsPanel);
+  const wantLeft = tab?.repoPrefs.showLeftPanel ?? globalLeft;
+  const showLeft = (!vertical || refsPanel === "dock-left") && wantLeft;
+  const showRefsRight = vertical && refsPanel === "dock-right" && wantLeft;
   const showRight = tab?.repoPrefs.showRightPanel ?? globalRight;
 
   // En cuanto una operación (pull, merge, rebase, cherry-pick, revert, stash pop/apply…) deja conflictos en la pestaña activa,
@@ -360,7 +363,7 @@ export default function App() {
       {showMain && <BisectBanner />}
       <div className="min-h-0 flex-1">
         {!showMain ? <NewTabView /> : (
-          <PanelGroup direction="horizontal" autoSaveId="caesargit-main-v3" key={`${showLeft}-${showRight}`}>
+          <PanelGroup direction="horizontal" autoSaveId="caesargit-main-v3" key={`${showLeft}-${showRefsRight}-${showRight}`}>
             {showLeft && (
               <>
                 <Panel id="left" order={1} defaultSize={19} minSize={10} maxSize={50} className="bg-panel">
@@ -373,10 +376,18 @@ export default function App() {
               <CommitGraph />
               {centerOpen && <CenterDiff />}
             </Panel>
+            {showRefsRight && (
+              <>
+                <PanelResizeHandle className={handleV} />
+                <Panel id="refs-right" order={3} defaultSize={19} minSize={10} maxSize={50} className="bg-panel">
+                  <div data-pane="sidebar" tabIndex={-1} className="h-full outline-none"><Sidebar /></div>
+                </Panel>
+              </>
+            )}
             {showRight && (
               <>
                 <PanelResizeHandle className={handleV} />
-                <Panel id="right" order={3} defaultSize={28} minSize={14} maxSize={65} className="bg-panel">
+                <Panel id="right" order={4} defaultSize={28} minSize={14} maxSize={65} className="bg-panel">
                   <div data-pane="inspector" tabIndex={-1} className="h-full outline-none"><Inspector /></div>
                 </Panel>
               </>

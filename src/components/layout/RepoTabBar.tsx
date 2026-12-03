@@ -6,6 +6,7 @@ import { usePrefs } from "../../store/usePrefs";
 import { useToolPrefs } from "../../store/useToolPrefs";
 import { ContextMenu, type CtxItem } from "./ContextMenu";
 import { tx } from "../../lib/i18n";
+import { Sidebar } from "./Sidebar";
 export const IS_MAC = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform);
 
 const conflictsOf = (t: { status?: { files: { conflicted?: boolean }[] } | null }) => t.status?.files.filter((f) => f.conflicted).length ?? 0;
@@ -40,6 +41,11 @@ export function RepoTabBar({ vertical = false }: { vertical?: boolean }) {
   const aliases = usePrefs((s) => s.aliases);
   const vtabsWidth = usePrefs((s) => s.vtabsWidth);
   const setPrefs = usePrefs((s) => s.set);
+  const refsPanel = usePrefs((s) => s.refsPanel);
+  const refsH = usePrefs((s) => s.refsUnderHeight);
+  const globalLeft = usePrefs((s) => s.showLeftPanel);
+  const wantLeft = useRepoStore((s) => s.tabs.find((t) => t.info.id === s.activeId)?.repoPrefs.showLeftPanel) ?? globalLeft;
+  const showUnder = vertical && refsPanel === "under-tabs" && wantLeft && !newTabOpen && !!activeId;
   const { setActive, closeTab, closeOthers, reorderTabs, renameTab, setNewTabOpen, toast, ask } = useRepoStore.getState();
   const [menu, setMenu] = useState<{ x: number; y: number; items: CtxItem[] } | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
@@ -138,7 +144,7 @@ export function RepoTabBar({ vertical = false }: { vertical?: boolean }) {
             window.addEventListener("pointerup", up);
           }}
         />
-        <div className="thin-scroll flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-1">
+        <div className="thin-scroll flex min-h-[80px] flex-1 flex-col gap-1 overflow-y-auto pr-1">
           {tabs.map((t) => {
             const active = t.info.id === activeId && !newTabOpen;
             const dirty = (t.status?.files.length ?? 0) > 0;
@@ -178,6 +184,24 @@ export function RepoTabBar({ vertical = false }: { vertical?: boolean }) {
         </div>
         <button className="flex shrink-0 items-center justify-center gap-1.5 rounded-md border border-dashed border-line py-1.5 text-xs text-gray-400 hover:border-amber/50 hover:text-amber"
           onClick={() => setNewTabOpen(true)} title={tx("Nueva pestaña (⌘T)")}><Plus size={13} /> {tx("Nueva pestaña")}</button>
+        {showUnder && (
+          <div style={{ height: refsH }} className="relative -mx-2 -mb-2 mt-1 flex min-h-[120px] shrink-0 flex-col border-t border-line">
+            <div
+              role="separator" aria-orientation="horizontal" aria-label={tx("Alto del panel de ramas")} title={tx("Arrastra para cambiar el alto (doble clic: restablecer)")}
+              className="absolute inset-x-0 -top-1 z-10 h-2 cursor-row-resize hover:bg-amber/40"
+              onDoubleClick={() => setPrefs({ refsUnderHeight: 340 })}
+              onPointerDown={(e) => {
+                e.preventDefault();
+                const y0 = e.clientY, h0 = refsH;
+                const move = (m: PointerEvent) => setPrefs({ refsUnderHeight: Math.min(window.innerHeight - 220, Math.max(120, Math.round(h0 - (m.clientY - y0)))) });
+                const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+                window.addEventListener("pointermove", move);
+                window.addEventListener("pointerup", up);
+              }}
+            />
+            <div data-pane="sidebar" tabIndex={-1} className="min-h-0 flex-1 outline-none"><Sidebar /></div>
+          </div>
+        )}
         {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
       </aside>
     );

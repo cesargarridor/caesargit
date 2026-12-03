@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Check, Download, Keyboard, Loader2, Palette, PenTool, RefreshCw, Settings, ShieldCheck, Wrench } from "lucide-react";
 import { THEMES, resolveTheme } from "../../lib/themes";
 import { useUpdater } from "../../lib/updater";
-import { ZOOM_MAX, ZOOM_MIN, clampZoom, usePrefs } from "../../store/usePrefs";
+import { type RefsPanel, ZOOM_MAX, ZOOM_MIN, clampZoom, usePrefs } from "../../store/usePrefs";
 import { useRepoStore } from "../../store/useRepoStore";
 import { useToolPrefs, type ToolPrefs } from "../../store/useToolPrefs";
 import type { PullMode } from "../../types/git";
@@ -48,7 +48,7 @@ export default function PreferencesModal({ onClose }: { onClose?: () => void }) 
   const [sec, setSec] = useState<Section>("general");
   const p = useToolPrefs();
   const set = (v: Partial<ToolPrefs>) => p.set(v);
-  const { themeId, accent, checkUpdates, zoom, defaultPull, autoFetchMinutes, tabsLayout, set: setPrefs } = usePrefs();
+  const { themeId, accent, checkUpdates, zoom, defaultPull, autoFetchMinutes, tabsLayout, refsPanel, set: setPrefs } = usePrefs();
   const up = useUpdater();
   const effAccent = accent ?? resolveTheme(themeId).accent;
   const hasRepo = useRepoStore((s) => s.activeId !== null);
@@ -129,6 +129,18 @@ export default function PreferencesModal({ onClose }: { onClose?: () => void }) 
                 <div className="py-2">
                   <Chk checked={tabsLayout === "left"} onChange={(v) => setPrefs({ tabsLayout: v ? "left" : "top" })}>{tx("Pestañas a la izquierda y ramas arriba")}</Chk>
                 </div>
+                {tabsLayout === "left" && (
+                  <Row label={tx("Panel de ramas, tags y stashes")} hint={tx("Dónde va cuando las pestañas están a la izquierda")}>
+                    <Select value={refsPanel} onChange={(v) => setPrefs({ refsPanel: v as RefsPanel })}
+                      options={[
+                        { value: "popover", label: tx("Desplegable en la barra superior") },
+                        { value: "dock-left", label: tx("Panel fijo a la izquierda, junto a las pestañas") },
+                        { value: "under-tabs", label: tx("Debajo de las pestañas") },
+                        { value: "dock-right", label: tx("Panel fijo a la derecha del grafo") },
+                        { value: "hidden", label: tx("Oculto") },
+                      ]} />
+                  </Row>
+                )}
               </div>
               <div>
                 <H>{tx("Densidad y columnas")}</H>
