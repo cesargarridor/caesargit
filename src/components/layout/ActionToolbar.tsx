@@ -211,7 +211,7 @@ function RefsPopoverButton() {
 }
 
 export function ActionToolbar() {
-  const tabsLeft = usePrefs((s) => s.tabsLayout) === "left";
+  const tabsLeft = usePrefs((s) => s.tabsLayout === "left" && s.refsPanel === "popover");
   const tab = useRepoStore((s) => s.tabs.find((t) => t.info.id === s.activeId) ?? null);
   const tabs = useRepoStore((s) => s.tabs);
   const refresh = useRepoStore((s) => s.refresh);

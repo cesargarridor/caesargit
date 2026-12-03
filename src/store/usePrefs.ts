@@ -37,6 +37,9 @@ export const emptyRepoPrefs = (): RepoPrefs => ({
   hideStashesInGraph: false, hiddenSections: [], showLeftPanel: null, showRightPanel: null,
 });
 
+export type RefsPanel = "popover" | "dock-left" | "dock-right" | "under-tabs" | "hidden";
+export const REFS_PANELS: RefsPanel[] = ["popover", "dock-left", "dock-right", "under-tabs", "hidden"];
+
 export interface Prefs {
   themeId: string;
   accent: string | null; // acento personalizado (null = el del tema)
@@ -53,6 +56,10 @@ export interface Prefs {
   tabsLayout: "top" | "left";
   /** ancho (px) de la columna de pestañas verticales */
   vtabsWidth: number;
+  /** con las pestañas a la izquierda, dónde van las ramas/tags/stashes: desplegable, panel fijo (izquierda/derecha), bajo las pestañas u oculto */
+  refsPanel: RefsPanel;
+  /** alto (px) del panel de ramas cuando va bajo las pestañas */
+  refsUnderHeight: number;
   /** alias de pestaña por ruta de repo */
   aliases: Record<string, string>;
   /** repos favoritos (rutas) */
@@ -75,7 +82,7 @@ export const usePrefs = create<PrefsStore>()(
   persist(
     (set) => ({
       themeId: DEFAULT_THEME, accent: null, checkUpdates: true,
-      zoom: 100, defaultPull: "ff", autoFetchMinutes: 0, showLeftPanel: true, showRightPanel: true, tabsLayout: "top", vtabsWidth: 210,
+      zoom: 100, defaultPull: "ff", autoFetchMinutes: 0, showLeftPanel: true, showRightPanel: true, tabsLayout: "top", vtabsWidth: 210, refsPanel: "popover", refsUnderHeight: 340,
       aliases: {}, favorites: [], repoPrefs: {},
       set: (p) => set(p),
       setRepoPrefs: (path, patch) =>
@@ -95,11 +102,12 @@ export const usePrefs = create<PrefsStore>()(
       merge: (persisted, current) => {
         const m = { ...current, ...(persisted as Partial<PrefsStore>) };
         m.themeId = normalizeThemeId(m.themeId);
+        if (!REFS_PANELS.includes(m.refsPanel)) m.refsPanel = "popover";
         return m;
       },
       partialize: (s) => ({
         themeId: s.themeId, accent: s.accent, checkUpdates: s.checkUpdates, zoom: s.zoom, defaultPull: s.defaultPull,
-        autoFetchMinutes: s.autoFetchMinutes, showLeftPanel: s.showLeftPanel, showRightPanel: s.showRightPanel, tabsLayout: s.tabsLayout, vtabsWidth: s.vtabsWidth,
+        autoFetchMinutes: s.autoFetchMinutes, showLeftPanel: s.showLeftPanel, showRightPanel: s.showRightPanel, tabsLayout: s.tabsLayout, vtabsWidth: s.vtabsWidth, refsPanel: s.refsPanel, refsUnderHeight: s.refsUnderHeight,
         aliases: s.aliases, favorites: s.favorites, repoPrefs: s.repoPrefs,
       }),
     },
