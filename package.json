@@ -1,7 +1,7 @@
 {
   "name": "caesargit",
   "private": true,
-  "version": "0.2.28",
+  "version": "0.2.29",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -21,6 +21,7 @@
     "@codemirror/lang-sql": "^6.0.0",
     "@codemirror/language": "^6.0.0",
     "@codemirror/merge": "^6.0.0",
+    "@codemirror/search": "^6.7.3",
     "@codemirror/state": "^6.0.0",
     "@codemirror/view": "^6.0.0",
     "@lezer/highlight": "^1.2.5",

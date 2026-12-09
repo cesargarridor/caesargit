@@ -6,7 +6,7 @@ import {
 import { EditorState, RangeSetBuilder, StateEffect, StateField, type Text as CMText } from "@codemirror/state";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { Change, MergeView, unifiedMergeView, goToNextChunk, goToPreviousChunk, getChunks } from "@codemirror/merge";
-import { ChevronDown, ChevronUp, Columns2, Eye, Pencil, Rows2, Save, Text, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Columns2, Eye, Pencil, Rows2, Save, Search, Text, X } from "lucide-react";
 import { useRepoStore } from "../../store/useRepoStore";
 import type { DiffFile, HunkAction } from "../../types/git";
 import { graphiteHighlight, graphiteTheme, langFor, useEditorDark } from "./cmTheme";
@@ -14,6 +14,7 @@ import { useDiffPrefs, isImage, type ContextSize, type DiffMode } from "./fileUt
 import ImageDiff from "./ImageDiff";
 import ChangeMap, { type Mark } from "./ChangeMap";
 import { HBar, useHBar } from "./HBar";
+import { openViewerSearch, viewerSearch } from "./viewerSearch";
 
 import { tx } from "../../lib/i18n";
 /** Marcas del mapa de cambios a partir de los «chunks» de CodeMirror (posiciones en el documento modificado). */
@@ -128,7 +129,7 @@ function CodeView({ path, text, editable, onSave, onDirty, getDoc }: {
       state: EditorState.create({
         doc: text,
         extensions: [
-          lineNumbers(), graphiteTheme(dark), graphiteHighlight, langFor(path),
+          lineNumbers(), graphiteTheme(dark), graphiteHighlight, langFor(path), ...viewerSearch,
           ...(editable
             ? [
                 history(),
@@ -304,7 +305,7 @@ function DiffViewerInner(props: Props) {
     setTotal(diff.hunks.length);
     setMarks([]);
     if (diff.binary || diff.hunks.length === 0) return;
-    const base = [graphiteTheme(dark), graphiteHighlight, langFor(diff.path), EditorState.readOnly.of(true), EditorView.editable.of(false)];
+    const base = [graphiteTheme(dark), graphiteHighlight, langFor(diff.path), ...viewerSearch, EditorState.readOnly.of(true), EditorView.editable.of(false)];
     // Con «Archivo completo» no se pliega nada: se ve todo el texto del archivo y el mapa lateral enseña dónde están los cambios.
     const collapse = ctxSize === "full" ? undefined : { margin: 4, minSize: 8 };
 
@@ -652,6 +653,7 @@ function DiffViewerInner(props: Props) {
               className="rounded border border-line bg-app px-1 py-0.5 text-gray-300" title={tx("Líneas de contexto")}>
               {CONTEXTS.map((c) => <option key={c.v} value={String(c.v)}>{c.l}</option>)}
             </select>
+            <button title={tx("Buscar en el archivo (Ctrl+F con el ratón encima)")} className={tbtn} onClick={() => openViewerSearch(host.current)}><Search size={13} /></button>
             <button title={tx("Cambio anterior")} className={tbtn} onClick={() => jump(-1)}><ChevronUp size={14} /></button>
             <button title={tx("Cambio siguiente")} className={tbtn} onClick={() => jump(1)}><ChevronDown size={14} /></button>
             <span className="text-gray-500">{total > 0 ? `${Math.min(cur + 1, total)}/${total}` : "0/0"}</span>

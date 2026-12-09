@@ -91,6 +91,7 @@
  "Buscar commits (mensaje, hash, autor), ramas, tags o acciones…": "Search commits (message, hash, author), branches, tags or actions…",
  "Buscar commits (⌘F)": "Search commits (⌘F)",
  "Buscar commits…": "Search commits…",
+ "Buscar en el archivo (Ctrl+F con el ratón encima)": "Search in file (Ctrl+F with the mouse over it)",
  "Buscar repositorios recientes y favoritos…": "Search recent repositories and favourites…",
  "Cada {0} min": "Every {0} min",
  "CaesarGit {0} disponible": "CaesarGit {0} available",
