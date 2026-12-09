@@ -377,7 +377,7 @@ export default function WipPanel() {
             <button className={miniBtn} onClick={() => setMulti(new Set())}>{tx("Limpiar")}</button>
           </div>
         )}
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           {files.length === 0 && <div className="p-4 text-center text-xs text-gray-500">{tx("Working tree limpio")}</div>}
 
           {conflicted.length > 0 && (
@@ -395,6 +395,7 @@ export default function WipPanel() {
             </>
           )}
 
+          <div className="flex min-h-[104px] shrink flex-col">
           <SectionHeader title={tx("Unstaged Files")} count={unstaged.length}>
             {untrackedCount > 0 && <button onClick={() => void cleanUntracked()} title={tx("git clean: borra los archivos sin seguimiento")} className={`${miniBtn} hover:!border-git-deleted hover:!text-git-deleted`}>{tx("Clean")}</button>}
             {unstaged.length > 0 && (
@@ -404,20 +405,27 @@ export default function WipPanel() {
               </>
             )}
           </SectionHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto">
           <FileList items={unstaged} view={fileView} id="u" renderFile={(f, c) => renderRow(f, false, c)}
             renderDirActions={(_d, fs) => (
               <button title={tx("Stage carpeta")} onClick={(e) => { e.stopPropagation(); void doStage(fs.map((f) => f.path)); }} className="rounded p-0.5 hover:text-amber"><Plus size={12} /></button>
             )} />
+          </div>
+          </div>
 
+          <div className="flex min-h-[104px] shrink flex-col">
           <SectionHeader title={tx("Staged Files")} count={staged.length}>
             {staged.length > 0 && (
               <button onClick={() => void act("unstage_all")} className={miniBtn}>{tx("Unstage all")}</button>
             )}
           </SectionHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto">
           <FileList items={staged} view={fileView} id="s" renderFile={(f, c) => renderRow(f, true, c)}
             renderDirActions={(_d, fs) => (
               <button title={tx("Unstage carpeta")} onClick={(e) => { e.stopPropagation(); void doUnstage(fs.map((f) => f.path)); }} className="rounded p-0.5 hover:text-amber"><Minus size={12} /></button>
             )} />
+          </div>
+          </div>
         </div>
 
       </div>

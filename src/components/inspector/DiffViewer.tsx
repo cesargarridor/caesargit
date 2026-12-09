@@ -13,6 +13,7 @@ import { graphiteHighlight, graphiteTheme, langFor, useEditorDark } from "./cmTh
 import { useDiffPrefs, isImage, type ContextSize, type DiffMode } from "./fileUtils";
 import ImageDiff from "./ImageDiff";
 import ChangeMap, { type Mark } from "./ChangeMap";
+import { HBar, useHBar } from "./HBar";
 
 import { tx } from "../../lib/i18n";
 /** Marcas del mapa de cambios a partir de los «chunks» de CodeMirror (posiciones en el documento modificado). */
@@ -145,7 +146,13 @@ function CodeView({ path, text, editable, onSave, onDirty, getDoc }: {
     if (editable) view.focus();
     return () => { if (getDoc) getDoc.current = null; view.destroy(); };
   }, [text, path, editable, dark]);
-  return <div ref={host} className="min-h-0 flex-1 overflow-auto" />;
+  const bar = useHBar(host);
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div ref={host} className="hscroll-host min-h-0 flex-1 overflow-auto" />
+      <HBar barRef={bar} />
+    </div>
+  );
 }
 
 const CONTEXTS: { v: ContextSize; l: string }[] = [
@@ -199,6 +206,7 @@ function DiffViewerInner(props: Props) {
   const [total, setTotal] = useState(diff.hunks.length);
   const [marks, setMarks] = useState<Mark[]>([]);
   const host = useRef<HTMLDivElement>(null);
+  const hbar = useHBar(host);
   // El elemento que de verdad hace scroll (según el modo es el contenedor o el MergeView): el primero con desbordamiento.
   const getScroller = useCallback((): HTMLElement | null => {
     const h = host.current;
@@ -678,7 +686,10 @@ function DiffViewerInner(props: Props) {
         <EmptyState art="diff" title={tx("Sin cambios que mostrar")} />
       ) : (
         <div className="flex min-h-0 flex-1">
-          <div ref={host} className="min-h-0 min-w-0 flex-1 overflow-auto" />
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <div ref={host} className="hscroll-host min-h-0 min-w-0 flex-1 overflow-auto" />
+            <HBar barRef={hbar} />
+          </div>
           <ChangeMap marks={marks} getScroller={getScroller} />
         </div>
       )}
