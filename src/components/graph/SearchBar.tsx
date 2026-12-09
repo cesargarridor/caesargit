@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { tryOpenViewerSearch } from "../inspector/viewerSearch";
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
 import { ChevronDown, ChevronUp, Filter, Search, X } from "lucide-react";
@@ -84,7 +85,10 @@ export function SearchBar() {
       setTimeout(() => { inputRef.current?.focus(); inputRef.current?.select(); }, 0);
     };
     const key = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "f") { e.preventDefault(); open(); }
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "f") {
+        if (tryOpenViewerSearch(e)) return; // ratón sobre un visor de código: se busca dentro del visor
+        e.preventDefault(); open();
+      }
     };
     window.addEventListener(SEARCH_EVENT, open);
     window.addEventListener("keydown", key);

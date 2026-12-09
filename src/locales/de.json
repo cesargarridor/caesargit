@@ -103,6 +103,7 @@
  "Buscar commits (mensaje, hash, autor), ramas, tags o acciones…": "Commits (Nachricht, Hash, Autor), Branches, Tags oder Aktionen suchen …",
  "Buscar commits (⌘F)": "Commits suchen (⌘F)",
  "Buscar commits…": "Commits suchen…",
+ "Buscar en el archivo (Ctrl+F con el ratón encima)": "In der Datei suchen (Strg+F mit der Maus darüber)",
  "Buscar repositorios recientes y favoritos…": "Zuletzt verwendete Repositorys und Favoriten suchen …",
  "COMMIT MESSAGE": "COMMIT-NACHRICHT",
  "Cada {0} min": "Alle {0} Min.",
