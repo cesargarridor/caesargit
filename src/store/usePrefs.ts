@@ -50,6 +50,8 @@ export interface Prefs {
   defaultPull: PullMode;
   /** auto-fetch global en minutos (0 = desactivado) */
   autoFetchMinutes: number;
+  /** al cambiar de pestaña, fetch automático en segundo plano de ese repositorio */
+  fetchOnTabSwitch: boolean;
   showLeftPanel: boolean;
   showRightPanel: boolean;
   /** distribución: pestañas arriba (clásica) o a la izquierda con las ramas arriba */
@@ -82,7 +84,7 @@ export const usePrefs = create<PrefsStore>()(
   persist(
     (set) => ({
       themeId: DEFAULT_THEME, accent: null, checkUpdates: true,
-      zoom: 100, defaultPull: "ff", autoFetchMinutes: 0, showLeftPanel: true, showRightPanel: true, tabsLayout: "top", vtabsWidth: 210, refsPanel: "popover", refsUnderHeight: 340,
+      zoom: 100, defaultPull: "ff", autoFetchMinutes: 0, fetchOnTabSwitch: true, showLeftPanel: true, showRightPanel: true, tabsLayout: "top", vtabsWidth: 210, refsPanel: "popover", refsUnderHeight: 340,
       aliases: {}, favorites: [], repoPrefs: {},
       set: (p) => set(p),
       setRepoPrefs: (path, patch) =>
@@ -107,7 +109,7 @@ export const usePrefs = create<PrefsStore>()(
       },
       partialize: (s) => ({
         themeId: s.themeId, accent: s.accent, checkUpdates: s.checkUpdates, zoom: s.zoom, defaultPull: s.defaultPull,
-        autoFetchMinutes: s.autoFetchMinutes, showLeftPanel: s.showLeftPanel, showRightPanel: s.showRightPanel, tabsLayout: s.tabsLayout, vtabsWidth: s.vtabsWidth, refsPanel: s.refsPanel, refsUnderHeight: s.refsUnderHeight,
+        autoFetchMinutes: s.autoFetchMinutes, fetchOnTabSwitch: s.fetchOnTabSwitch, showLeftPanel: s.showLeftPanel, showRightPanel: s.showRightPanel, tabsLayout: s.tabsLayout, vtabsWidth: s.vtabsWidth, refsPanel: s.refsPanel, refsUnderHeight: s.refsUnderHeight,
         aliases: s.aliases, favorites: s.favorites, repoPrefs: s.repoPrefs,
       }),
     },

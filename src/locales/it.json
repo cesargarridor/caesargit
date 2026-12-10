@@ -371,6 +371,7 @@
  "HEAD desacoplado": "HEAD scollegato",
  "HEAD desacoplado en": "HEAD scollegato su",
  "Hacer commit": "Esegui commit",
+ "Hacer fetch automático al cambiar de pestaña": "Esegui fetch automatico al cambio di scheda",
  "Hasta (solo búsqueda)": "Fino a (solo ricerca)",
  "Hay cambios sin guardar en {0}.": "Ci sono modifiche non salvate in {0}.",
  "Hay líneas de más de 72 caracteres en la descripción.": "Ci sono righe di oltre 72 caratteri nella descrizione.",

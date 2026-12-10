@@ -377,6 +377,7 @@
  "HEAD desacoplado": "HEAD détaché",
  "HEAD desacoplado en": "HEAD détaché sur",
  "Hacer commit": "Valider",
+ "Hacer fetch automático al cambiar de pestaña": "Faire un fetch automatique au changement d'onglet",
  "Hasta (solo búsqueda)": "Jusqu’à (recherche uniquement)",
  "Hay cambios sin guardar en {0}.": "Il y a des modifications non enregistrées dans {0}.",
  "Hay líneas de más de 72 caracteres en la descripción.": "Il y a des lignes de plus de 72 caractères dans la description.",

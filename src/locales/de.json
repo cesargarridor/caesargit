@@ -372,6 +372,7 @@
  "HEAD desacoplado": "Losgelöster HEAD",
  "HEAD desacoplado en": "Losgelöster HEAD bei",
  "Hacer commit": "Committen",
+ "Hacer fetch automático al cambiar de pestaña": "Beim Tabwechsel automatisch fetchen",
  "Hasta (solo búsqueda)": "Bis (nur Suche)",
  "Hay cambios sin guardar en {0}.": "In {0} gibt es nicht gespeicherte Änderungen.",
  "Hay líneas de más de 72 caracteres en la descripción.": "Die Beschreibung enthält Zeilen mit mehr als 72 Zeichen.",
