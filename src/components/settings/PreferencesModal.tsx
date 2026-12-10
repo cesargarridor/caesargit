@@ -48,7 +48,7 @@ export default function PreferencesModal({ onClose }: { onClose?: () => void }) 
   const [sec, setSec] = useState<Section>("general");
   const p = useToolPrefs();
   const set = (v: Partial<ToolPrefs>) => p.set(v);
-  const { themeId, accent, checkUpdates, zoom, defaultPull, autoFetchMinutes, tabsLayout, refsPanel, set: setPrefs } = usePrefs();
+  const { themeId, accent, checkUpdates, zoom, defaultPull, autoFetchMinutes, fetchOnTabSwitch, tabsLayout, refsPanel, set: setPrefs } = usePrefs();
   const up = useUpdater();
   const effAccent = accent ?? resolveTheme(themeId).accent;
   const hasRepo = useRepoStore((s) => s.activeId !== null);
@@ -80,6 +80,9 @@ export default function PreferencesModal({ onClose }: { onClose?: () => void }) 
                 <Select value={String(autoFetchMinutes)} onChange={(v) => setPrefs({ autoFetchMinutes: Number(v) })}
                   options={[0, 1, 2, 5, 10, 15, 30, 60].map((m) => ({ value: String(m), label: m === 0 ? tx("Desactivado") : tx("Cada {0} min", m) }))} />
               </Row>
+              <div className="py-2">
+                <Chk checked={fetchOnTabSwitch} onChange={(v) => setPrefs({ fetchOnTabSwitch: v })}>{tx("Hacer fetch automático al cambiar de pestaña")}</Chk>
+              </div>
               <Row label={tx("Pull por defecto")}>
                 <Select value={defaultPull} onChange={(v) => setPrefs({ defaultPull: v as PullMode })}
                   options={[{ value: "ff", label: tx("Fast-forward si es posible") }, { value: "rebase", label: tx("Rebase") }, { value: "merge", label: tx("Merge") }]} />

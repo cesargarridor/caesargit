@@ -113,6 +113,7 @@
  "Force push (with lease)": "Push forzado (con lease)",
  "GRAPH": "GRAFO",
  "Good": "Bueno",
+ "Hacer fetch automático al cambiar de pestaña": "Hacer fetch automático al cambiar de pestaña",
  "Hay {0} archivo(s) en conflicto. Resuélvelos para continuar.": "Hay {0} archivo(s) en conflicto. Resuélvelos para continuar.",
  "Hide": "Ocultar",
  "Hide all in graph": "Ocultar todo en el grafo",

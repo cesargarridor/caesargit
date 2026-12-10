@@ -284,6 +284,7 @@
  "HEAD desacoplado": "Detached HEAD",
  "HEAD desacoplado en": "Detached HEAD at",
  "Hacer commit": "Commit",
+ "Hacer fetch automático al cambiar de pestaña": "Fetch automatically when switching tabs",
  "Hasta (solo búsqueda)": "Until (search only)",
  "Hay cambios sin guardar en {0}.": "There are unsaved changes in {0}.",
  "Hay líneas de más de 72 caracteres en la descripción.": "There are lines longer than 72 characters in the description.",

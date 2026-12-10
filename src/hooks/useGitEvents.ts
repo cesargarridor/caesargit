@@ -99,6 +99,23 @@ export function useGitEvents(): void {
       }
     }, 30_000);
 
+    // al cambiar de pestaña: fetch silencioso de ese repo (se puede desactivar en Ajustes; no repite si se acaba de hacer)
+    let prevActive = useRepoStore.getState().activeId;
+    keep(Promise.resolve(useRepoStore.subscribe((s) => {
+      const id = s.activeId;
+      if (id === prevActive) return;
+      const hadPrev = prevActive !== null;
+      prevActive = id;
+      if (!id || !hadPrev || !usePrefs.getState().fetchOnTabSwitch) return;
+      const t = s.tabs.find((x) => x.info.id === id);
+      if (!t || t.busy > 0 || t.status?.operation) return;
+      if (Date.now() - (lastAuto.get(id) ?? t.lastFetch ?? 0) < 30_000) return;
+      lastAuto.set(id, Date.now());
+      invoke("fetch", { repoPath: t.info.path, all: true, prune: false })
+        .then(() => { useRepoStore.getState().markFetched(id); void useRepoStore.getState().refresh(id); })
+        .catch(() => undefined);
+    })));
+
     const leftVisible = () => st0().activeTab()?.repoPrefs.showLeftPanel ?? usePrefs.getState().showLeftPanel;
     const setLeft = (v: boolean) => {
       if (st0().activeId) st0().setRepoPrefs({ showLeftPanel: v });
