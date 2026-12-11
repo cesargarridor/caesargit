@@ -1304,6 +1304,12 @@ pub async fn set_git_path(path: String) -> Result<()> {
     executor::set_git_bin(&path)
 }
 
+/// Hooks desactivados en Preferencias (`pre-commit`, `post-commit`, `post-checkout`, `post-merge`, `pre-push`).
+#[tauri::command]
+pub async fn set_disabled_hooks(names: Vec<String>) -> Result<()> {
+    executor::set_disabled_hooks(&names)
+}
+
 /// Abre `path` en un editor de la lista blanca o, sin `editor`, en el editor de texto del sistema.
 #[tauri::command]
 pub async fn open_in_editor(repo_path: String, path: String, editor: Option<String>) -> Result<()> {

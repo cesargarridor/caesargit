@@ -332,6 +332,11 @@ export default function App() {
   useEffect(() => {
     void invoke("set_git_path", { path: gitPath }).catch((e) => useRepoStore.getState().toast(toAppError(e).message));
   }, [gitPath]);
+  // hooks de git desactivados en Preferencias
+  const disabledHooks = useToolPrefs((s) => s.disabledHooks);
+  useEffect(() => {
+    void invoke("set_disabled_hooks", { names: disabledHooks ?? [] }).catch((e) => useRepoStore.getState().toast(toAppError(e).message));
+  }, [disabledHooks]);
 
   // zoom de la interfaz (80-300 %) con el zoom nativo del webview: mantiene bien las coordenadas de menús y popovers
   useEffect(() => {

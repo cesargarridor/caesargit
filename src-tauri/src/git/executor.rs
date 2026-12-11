@@ -156,6 +156,70 @@ fn private_hooks_dir() -> Option<&'static str> {
     .as_deref()
 }
 
+/// Hooks que el usuario puede activar/desactivar en Preferencias.
+pub const TOGGLEABLE_HOOKS: [&str; 5] = ["pre-commit", "post-commit", "post-checkout", "post-merge", "pre-push"];
+static DISABLED_HOOKS: Lazy<StdMutex<Vec<String>>> = Lazy::new(|| StdMutex::new(Vec::new()));
+
+/// Fija los hooks desactivados en Preferencias (solo se aceptan los de `TOGGLEABLE_HOOKS`).
+pub fn set_disabled_hooks(names: &[String]) -> Result<()> {
+    if let Some(bad) = names.iter().find(|n| !TOGGLEABLE_HOOKS.contains(&n.as_str())) {
+        return Err(AppError::invalid_arg(format!("hook no configurable: {bad}")));
+    }
+    let mut g = DISABLED_HOOKS.lock().map_err(|_| AppError::invalid_arg("estado interno bloqueado"))?;
+    let mut v: Vec<String> = names.to_vec();
+    v.sort();
+    v.dedup();
+    *g = v;
+    Ok(())
+}
+
+/// Carpeta de hooks con «reenvíos» a los hooks reales del repo, salvo los desactivados. Git solo ejecuta los hooks que
+/// existen en `core.hooksPath`, así que omitir el reenvío equivale a desactivar ese hook sin tocar los archivos del repo.
+/// Cada reenvío hace `exec` del hook real (mismo `$0`, mismos argumentos y la misma entrada estándar, que `pre-push` lee).
+fn selective_hooks_dir(repo: &Path, disabled: &[String]) -> Option<String> {
+    use std::hash::{Hash, Hasher};
+    let mut c = std::process::Command::new(git_bin());
+    c.arg("-C").arg(repo).args(["rev-parse", "--git-path", "hooks"]);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(CREATE_NO_WINDOW);
+    }
+    let out = c.output().ok().filter(|o| o.status.success())?;
+    let rel = PathBuf::from(String::from_utf8_lossy(&out.stdout).trim_end_matches(['\n', '\r']));
+    let real = if rel.is_absolute() { rel } else { repo.join(rel) };
+    let real_s = real.to_string_lossy().replace('\\', "/").replace("//?/", "");
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    (&real_s, disabled).hash(&mut h);
+    let dir = app_dir()?.join("hooksel").join(format!("{:016x}", h.finish()));
+    std::fs::create_dir_all(&dir).ok()?;
+    for name in super::hook_events::KNOWN_HOOKS {
+        let wrapper = dir.join(name);
+        let target = real.join(name);
+        #[cfg(unix)]
+        let runnable = {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::metadata(&target).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+        };
+        #[cfg(not(unix))]
+        let runnable = target.is_file();
+        if disabled.iter().any(|d| d == name) || !runnable {
+            let _ = std::fs::remove_file(&wrapper);
+            continue;
+        }
+        let text = format!("#!/bin/sh\nexec '{}/{}' \"$@\"\n", real_s.replace('\'', "'\\''"), name);
+        if std::fs::read_to_string(&wrapper).ok().as_deref() != Some(text.as_str()) {
+            std::fs::write(&wrapper, text).ok()?;
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o755));
+        }
+    }
+    Some(dir.to_string_lossy().replace('\\', "/"))
+}
+
 const LFS_HOOKS: [&str; 4] = ["post-checkout", "post-commit", "post-merge", "pre-push"];
 static HIDE_LAST: Lazy<StdMutex<HashMap<PathBuf, Instant>>> = Lazy::new(|| StdMutex::new(HashMap::new()));
 
@@ -320,6 +384,15 @@ async fn run_inner(repo: &Path, args: &[&str], envs: &[(&str, &str)], stdin: Opt
     if is_hookless(args) {
         if let Some(d) = private_hooks_dir() {
             cmd.arg("-c").arg(format!("core.hooksPath={d}"));
+        }
+    }
+    // Hooks desactivados en Preferencias: los comandos que ejecutan hooks usan una carpeta con solo los hooks activos.
+    if !read_only && super::hook_events::command_runs_hooks(subcommand(args)) {
+        let disabled = DISABLED_HOOKS.lock().map(|g| g.clone()).unwrap_or_default();
+        if !disabled.is_empty() {
+            if let Some(d) = selective_hooks_dir(repo, &disabled) {
+                cmd.arg("-c").arg(format!("core.hooksPath={d}"));
+            }
         }
     }
     cmd.args(args)
@@ -724,6 +797,38 @@ mod tests {
         assert!(blob.contains("git-lfs.github.com/spec"), "el filtro LFS no se aplicó: {blob}");
         let names: Vec<String> = std::fs::read_dir(d.join(".githooks")).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
         assert_eq!(names, vec![".keep".to_string()], "LFS dejó hooks en la carpeta del repo");
+    }
+
+    /// Un hook desactivado en Preferencias no se ejecuta (aunque falle) y los demás siguen funcionando.
+    #[tokio::test]
+    async fn hook_desactivado_no_se_ejecuta() {
+        let td = tempfile::tempdir().unwrap();
+        let d = std::fs::canonicalize(td.path()).unwrap();
+        assert!(sh(&d, &["init", "-q"]));
+        for (k, v) in [("user.name", "t"), ("user.email", "t@t")] {
+            assert!(sh(&d, &["config", k, v]));
+        }
+        let hk = d.join(".git").join("hooks");
+        std::fs::create_dir_all(&hk).unwrap();
+        for n in ["pre-commit", "commit-msg"] {
+            std::fs::write(hk.join(n), "#!/bin/sh\nexit 1\n").unwrap();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(hk.join(n), std::fs::Permissions::from_mode(0o755)).unwrap();
+            }
+        }
+        std::fs::write(d.join("a.txt"), "x\n").unwrap();
+        write(&d, &["add", "-A"]).await.unwrap();
+        set_disabled_hooks(&[]).unwrap();
+        assert!(write(&d, &["commit", "-m", "uno"]).await.is_err(), "el hook pre-commit debía bloquear");
+        set_disabled_hooks(&["pre-commit".to_string()]).unwrap();
+        // pre-commit omitido, pero commit-msg (activo) sigue bloqueando
+        assert!(write(&d, &["commit", "-m", "uno"]).await.is_err(), "commit-msg activo debía bloquear");
+        std::fs::remove_file(hk.join("commit-msg")).unwrap();
+        write(&d, &["commit", "-m", "uno"]).await.unwrap();
+        set_disabled_hooks(&[]).unwrap();
+        assert!(set_disabled_hooks(&["post-rewrite".to_string()]).is_err());
     }
 
     /// Los hooks de LFS que aparecen en la carpeta de hooks del repo se ocultan en `.git/info/exclude`; los de usuario no.

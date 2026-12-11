@@ -20,6 +20,8 @@ export interface ToolPrefs {
   diffTool: string;
   mergeTool: string;
   gitPath: string;
+  /** hooks de git que NO se ejecutan (pre-commit, post-commit, post-checkout, post-merge, pre-push) */
+  disabledHooks: string[];
   // Firma por defecto
   signCommits: boolean;
   signTags: boolean;
@@ -30,7 +32,7 @@ export interface ToolPrefs {
 export const TOOL_PREF_DEFAULTS: ToolPrefs = {
   dateFormat: "relative", defaultBranch: "main", uiFont: "",
   density: "normal", showAuthor: true, showDate: true, showSha: true,
-  editor: "", terminal: "", diffTool: "", mergeTool: "", gitPath: "",
+  editor: "", terminal: "", diffTool: "", mergeTool: "", gitPath: "", disabledHooks: [],
   signCommits: false, signTags: false, gpgFormat: "openpgp", signingKey: "",
 };
 

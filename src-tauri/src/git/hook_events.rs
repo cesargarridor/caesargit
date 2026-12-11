@@ -45,7 +45,7 @@ fn emit(e: HookEvent) {
 }
 
 /// Hooks de cliente que git ejecuta (los del servidor no aplican).
-const KNOWN_HOOKS: &[&str] = &[
+pub(crate) const KNOWN_HOOKS: &[&str] = &[
     "applypatch-msg", "pre-applypatch", "post-applypatch", "pre-commit", "pre-merge-commit", "prepare-commit-msg", "commit-msg",
     "post-commit", "pre-rebase", "post-checkout", "post-merge", "pre-push", "pre-auto-gc", "post-rewrite", "reference-transaction",
     "push-to-checkout", "sendemail-validate",
