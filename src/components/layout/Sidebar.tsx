@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { usePrefs } from "../../store/usePrefs";
 import {
   Archive, Check, ChevronDown, ChevronRight, Cloud, Eye, EyeOff, Folder, FolderOpen, GitBranch, GitFork, Lock,
   MoreHorizontal, Pin, Search, Tag as TagIcon, Boxes, FolderGit2,
@@ -248,7 +249,7 @@ export function Sidebar() {
       { label: tx("Rebase {0} onto {1}", current ?? "HEAD", b.name), onClick: () => void st().act("rebase_onto", { name: b.name }) },
       { label: tx("Create branch here…"), onClick: () => void gitActions.createBranch(b.name) },
       { label: tx("Pull into current"), onClick: async () => {
-        await st().act("fetch", { all: false, prune: false });
+        await st().act("fetch", { all: false, prune: usePrefs.getState().fetchPrune });
         await st().act("merge_branch", { name: b.name, mode: "default" });
       } },
       { sep: true },

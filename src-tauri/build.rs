@@ -10,6 +10,7 @@ fn main() {
         "apply_lines",
         "apply_selection",
         "set_git_path",
+        "set_disabled_hooks",
         "apply_patch",
         "bisect_mark",
         "bisect_reset",

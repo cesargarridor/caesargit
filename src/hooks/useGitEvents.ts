@@ -93,7 +93,7 @@ export function useGitEvents(): void {
         const since = lastAuto.get(t.info.id) ?? t.lastFetch ?? started;
         if (Date.now() - since < mins * 60_000) continue;
         lastAuto.set(t.info.id, Date.now());
-        invoke("fetch", { repoPath: t.info.path, all: true, prune: false })
+        invoke("fetch", { repoPath: t.info.path, all: true, prune: usePrefs.getState().fetchPrune })
           .then(() => { useRepoStore.getState().markFetched(t.info.id); void useRepoStore.getState().refresh(t.info.id); })
           .catch(() => undefined); // silencioso: sin red / sin remotos
       }
@@ -111,7 +111,7 @@ export function useGitEvents(): void {
       if (!t || t.busy > 0 || t.status?.operation) return;
       if (Date.now() - (lastAuto.get(id) ?? t.lastFetch ?? 0) < 30_000) return;
       lastAuto.set(id, Date.now());
-      invoke("fetch", { repoPath: t.info.path, all: true, prune: false })
+      invoke("fetch", { repoPath: t.info.path, all: true, prune: usePrefs.getState().fetchPrune })
         .then(() => { useRepoStore.getState().markFetched(id); void useRepoStore.getState().refresh(id); })
         .catch(() => undefined);
     })));

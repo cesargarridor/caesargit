@@ -28,7 +28,7 @@ export function defaultPullMode(): PullMode {
 
 /** Acciones git de alto nivel, compartidas por toolbar, sidebar, paleta y atajos. */
 export const gitActions = {
-  fetch: (all: boolean, prune: boolean) => st().act("fetch", { all, prune }),
+  fetch: (all: boolean, prune: boolean) => st().act("fetch", { all, prune: prune || usePrefs.getState().fetchPrune }),
   pull: (mode?: PullMode, autostash?: boolean) => st().act("pull", { mode: mode ?? defaultPullMode(), autostash }),
   push: async (force: boolean, extra: { noVerify?: boolean; tags?: boolean; forceMode?: "lease" | "force" } = {}) => {
     const tab = st().activeTab();

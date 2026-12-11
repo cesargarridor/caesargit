@@ -44,11 +44,13 @@ async function applyToRepo(entries: [string, string | null][]) {
   st.toast(tx("Aplicado al repositorio activo"), "info");
 }
 
+const HOOK_TOGGLES = ["pre-commit", "post-commit", "post-checkout", "post-merge", "pre-push"];
+
 export default function PreferencesModal({ onClose }: { onClose?: () => void }) {
   const [sec, setSec] = useState<Section>("general");
   const p = useToolPrefs();
   const set = (v: Partial<ToolPrefs>) => p.set(v);
-  const { themeId, accent, checkUpdates, zoom, defaultPull, autoFetchMinutes, fetchOnTabSwitch, tabsLayout, refsPanel, set: setPrefs } = usePrefs();
+  const { themeId, accent, checkUpdates, zoom, defaultPull, autoFetchMinutes, fetchOnTabSwitch, fetchPrune, tabsLayout, refsPanel, set: setPrefs } = usePrefs();
   const up = useUpdater();
   const effAccent = accent ?? resolveTheme(themeId).accent;
   const hasRepo = useRepoStore((s) => s.activeId !== null);
@@ -82,6 +84,9 @@ export default function PreferencesModal({ onClose }: { onClose?: () => void }) 
               </Row>
               <div className="py-2">
                 <Chk checked={fetchOnTabSwitch} onChange={(v) => setPrefs({ fetchOnTabSwitch: v })}>{tx("Hacer fetch automático al cambiar de pestaña")}</Chk>
+              </div>
+              <div className="py-2">
+                <Chk checked={fetchPrune} onChange={(v) => setPrefs({ fetchPrune: v })}>{tx("Quitar las ramas remotas borradas al hacer fetch")}</Chk>
               </div>
               <Row label={tx("Pull por defecto")}>
                 <Select value={defaultPull} onChange={(v) => setPrefs({ defaultPull: v as PullMode })}
@@ -180,6 +185,16 @@ export default function PreferencesModal({ onClose }: { onClose?: () => void }) 
               <Row label={tx("Ruta del ejecutable de git")} hint={tx("Vacío = git del PATH")}>
                 <input className={inputCls} value={p.gitPath} placeholder={tx("git")} onChange={(e) => set({ gitPath: e.target.value })} />
               </Row>
+              <H>{tx("Hooks de git")}</H>
+              <div className="space-y-1 py-2">
+                <div className="pb-1 text-[12px] text-gray-500">{tx("Marca los hooks del repositorio que quieres que se ejecuten. Los desmarcados se omiten sin tocar los archivos del repositorio.")}</div>
+                {HOOK_TOGGLES.map((h) => (
+                  <Chk key={h} checked={!(p.disabledHooks ?? []).includes(h)}
+                    onChange={(v) => set({ disabledHooks: v ? (p.disabledHooks ?? []).filter((x) => x !== h) : [...(p.disabledHooks ?? []), h] })}>
+                    <span className="font-mono">{h}</span>
+                  </Chk>
+                ))}
+              </div>
               <div className="pt-3">
                 <Btn disabled={!hasRepo} title={hasRepo ? undefined : tx("Abre un repositorio")}
                   onClick={() => void applyToRepo([["diff.tool", p.diffTool.trim() || null], ["merge.tool", p.mergeTool.trim() || null]])}>
