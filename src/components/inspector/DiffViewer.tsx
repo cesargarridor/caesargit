@@ -5,7 +5,7 @@ import {
 } from "@codemirror/view";
 import { EditorState, RangeSetBuilder, StateEffect, StateField, type Text as CMText } from "@codemirror/state";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
-import { Change, MergeView, unifiedMergeView, goToNextChunk, goToPreviousChunk, getChunks } from "@codemirror/merge";
+import { Change, MergeView, unifiedMergeView, goToNextChunk, goToPreviousChunk, getChunks, getOriginalDoc } from "@codemirror/merge";
 import { ChevronDown, ChevronUp, Columns2, Eye, Pencil, Rows2, Save, Search, Text, X } from "lucide-react";
 import { useRepoStore } from "../../store/useRepoStore";
 import type { DiffFile, HunkAction } from "../../types/git";
@@ -18,14 +18,24 @@ import { openViewerSearch, viewerSearch } from "./viewerSearch";
 
 import { tx } from "../../lib/i18n";
 /** Marcas del mapa de cambios a partir de los «chunks» de CodeMirror (posiciones en el documento modificado). */
-function marksFromChunks(chunks: readonly { fromA: number; toA: number; fromB: number; toB: number }[], doc: CMText): Mark[] {
-  const total = Math.max(1, doc.lines);
-  return chunks.map((c) => {
-    const from = doc.lineAt(Math.min(c.fromB, doc.length)).number;
-    const to = c.toB > c.fromB ? doc.lineAt(Math.min(c.toB - 1, doc.length)).number : from;
-    const kind: Mark["kind"] = c.fromB === c.toB ? "del" : c.fromA === c.toA ? "add" : "mod";
-    return { top: (from - 1) / total, height: (to - from + 1) / total, kind };
-  });
+/**
+ * Marcas del mapa de cambios en la posición REAL de cada cambio en pantalla. Lo que se ve tiene más filas que el texto nuevo:
+ * en Split el lado más corto se rellena con huecos hasta igualar al otro, y en Inline las líneas borradas se muestran dentro
+ * del documento. Medir con las líneas del texto nuevo desplazaba las marcas y parecía que el rojo y el verde estaban cambiados.
+ */
+function marksFromChunks(chunks: readonly { fromA: number; toA: number; fromB: number; toB: number }[], docA: CMText, docB: CMText, inline: boolean): Mark[] {
+  const lines = (d: CMText, from: number, to: number) => (to > from ? d.lineAt(Math.min(to - 1, d.length)).number - d.lineAt(Math.min(from, d.length)).number + 1 : 0);
+  const rows: { top: number; h: number; kind: Mark["kind"] }[] = [];
+  let extra = 0;
+  for (const c of chunks) {
+    const a = lines(docA, c.fromA, c.toA);
+    const b = lines(docB, c.fromB, c.toB);
+    const h = Math.max(1, inline ? a + b : Math.max(a, b));
+    rows.push({ top: docB.lineAt(Math.min(c.fromB, docB.length)).number - 1 + extra, h, kind: b === 0 ? "del" : a === 0 ? "add" : "mod" });
+    extra += inline ? a : Math.max(0, a - b);
+  }
+  const total = Math.max(1, docB.lines + extra);
+  return rows.map((r) => ({ top: r.top / total, height: r.h / total, kind: r.kind }));
 }
 
 // compatibilidad con importadores antiguos
@@ -322,7 +332,7 @@ function DiffViewerInner(props: Props) {
       mergeRef.current = mv;
       const chunks = getChunks(mv.b.state)?.chunks ?? [];
       setTotal(chunks.length);
-      setMarks(marksFromChunks(chunks, mv.b.state.doc));
+      setMarks(marksFromChunks(chunks, mv.a.state.doc, mv.b.state.doc, false));
       // al abrir, se coloca el primer cambio a la vista (el archivo completo empieza arriba del todo)
       const restored = restore();
       const raf = requestAnimationFrame(() => { if (!restored && ctxSize === "full" && chunks.length > 0) { goToNextChunk(mv.b); setCur(0); } });
@@ -343,7 +353,7 @@ function DiffViewerInner(props: Props) {
       viewRef.current = v;
       const chunks = getChunks(v.state)?.chunks ?? [];
       setTotal(chunks.length);
-      setMarks(marksFromChunks(chunks, v.state.doc));
+      setMarks(marksFromChunks(chunks, getOriginalDoc(v.state), v.state.doc, true));
       const restored = restore();
       const raf = requestAnimationFrame(() => { if (!restored && ctxSize === "full" && chunks.length > 0) v.dispatch({ effects: EditorView.scrollIntoView(chunks[0].fromB, { y: "start", yMargin: 80 }) }); });
       return () => { remember(); cancelAnimationFrame(raf); v.destroy(); viewRef.current = null; };
