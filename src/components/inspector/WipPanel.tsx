@@ -91,7 +91,7 @@ function FileRow({ f, staged, selected, active, depth, tree, onClick, onToggle, 
       <StatusIcon status={ch === " " ? "M" : ch} />
       <span className="flex min-w-0 flex-1 items-baseline" title={f.path}>
         {!tree && dir && <span className="min-w-0 truncate text-gray-400">{dir}</span>}
-        <span className="shrink-0 font-medium text-gray-50">{name}</span>
+        <span className="min-w-[5ch] shrink-[0.15] truncate font-medium text-gray-50">{name}</span>
       </span>
       {onDiscard && (
         <button title={tx("Descartar cambios")} onClick={(e) => { e.stopPropagation(); onDiscard(); }} className="hidden shrink-0 rounded p-1 text-gray-400 hover:bg-line hover:text-git-deleted group-hover:block">
@@ -105,7 +105,7 @@ function FileRow({ f, staged, selected, active, depth, tree, onClick, onToggle, 
         onClick={(e) => { e.stopPropagation(); onToggle(); }}
         title={staged ? tx("Quitar del stage (U)") : tx("Añadir al stage (S)")}
         // Solo se ve al pasar el ratón por la fila (o al enfocarlo con el teclado): sin él la lista queda limpia.
-        className={`shrink-0 rounded border px-2.5 py-0.5 text-[13px] font-semibold opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 ${staged
+        className={`shrink-0 whitespace-nowrap rounded border px-2.5 py-0.5 text-[13px] font-semibold opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 ${staged
           ? "border-git-modified/70 bg-git-modified/20 text-git-modified hover:bg-git-modified hover:text-onacc"
           : "border-git-added/70 bg-git-added/20 text-git-added hover:bg-git-added hover:text-white"}`}>
         {staged ? tx("Unstage File") : tx("Stage File")}
