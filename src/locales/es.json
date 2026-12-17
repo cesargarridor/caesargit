@@ -269,5 +269,7 @@
  "se perderían si no están en otra rama": "se perderían si no están en otra rama",
  "to": "a",
  "{0} commit(s)": "{0} commit(s)",
+ "{0} commit(s) por bajar": "{0} commit(s) por bajar",
+ "{0} commit(s) por subir": "{0} commit(s) por subir",
  "Último commit": "Último commit"
 }
