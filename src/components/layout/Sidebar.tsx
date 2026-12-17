@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePrefs } from "../../store/usePrefs";
 import {
-  Archive, Check, ChevronDown, ChevronRight, Cloud, Eye, EyeOff, Folder, FolderOpen, GitBranch, GitFork, Lock,
+  Archive, Check, ChevronDown, ChevronRight, Cloud, Eye, Globe, Laptop, EyeOff, Folder, FolderOpen, GitBranch, GitFork, Lock,
   MoreHorizontal, Pin, Search, Tag as TagIcon, Boxes, FolderGit2,
 } from "lucide-react";
 import { useRepoStore, type RepoTab } from "../../store/useRepoStore";
@@ -53,7 +53,7 @@ function Row(props: {
     <div
       {...drop}
       className={`group row-h row-hover flex cursor-default items-center gap-1.5 pr-2 text-xs data-[drop-hot]:outline data-[drop-hot]:outline-1 data-[drop-hot]:outline-amber/70 ${props.selected ? "row-selected" : ""} ${props.dim ? "opacity-45" : ""} ${props.bold ? "font-semibold text-gray-50" : ""}`}
-      style={{ paddingLeft: 10 + (props.depth ?? 0) * 12, ...(props.current ? { background: "rgba(63, 185, 80, 0.30)" } : {}) }}
+      style={{ paddingLeft: 16 + (props.depth ?? 0) * 18, ...(props.current ? { background: "rgba(63, 185, 80, 0.30)" } : {}) }}
       title={props.title}
       onPointerDown={(e) => { if (props.dragSrc) beginRefDrag(e, props.dragSrc); }}
       onClick={props.onClick} onDoubleClick={props.onDoubleClick}
@@ -419,7 +419,7 @@ export function Sidebar() {
   );
   const remoteRow = (b: BranchInfo, remote: string, depth: number, label?: string) => (
     <Row key={"r:" + b.name} depth={depth} dim={hiddenRefs.includes(b.name)} title={b.name}
-      icon={<Cloud size={12} className="shrink-0 text-gray-500" />}
+      icon={<GitBranch size={12} className="shrink-0 text-gray-500" />}
       label={<>{label ?? shortOf(b.name, remote)}{soloTag(b.name)}</>}
       right={colorDot(b.name)} actions={visBtns(b.name)}
       dragSrc={{ name: b.name, kind: "remote", remote }}
@@ -479,7 +479,7 @@ export function Sidebar() {
           </Section>
         )}
         {showSec("local") && (
-          <Section title={tx("Local")} count={local.length} icon={<GitBranch size={16} />} forceOpen={!!q}
+          <Section title={tx("Local")} count={local.length} icon={<Laptop size={16} />} forceOpen={!!q}
             onMenu={(e) => open(e, sectionMenu([
               { label: tx("Create branch…"), onClick: () => void gitActions.createBranch() },
               { label: tx("Hide all in graph"), disabled: allHidden(local.map((b) => b.name)), onClick: () => st().hideRefs(local.map((b) => b.name), true) },
@@ -502,7 +502,7 @@ export function Sidebar() {
               return (
                 <div key={remote}>
                   <Row icon={isOpen ? <ChevronDown size={11} className="shrink-0 text-gray-500" /> : <ChevronRight size={11} className="shrink-0 text-gray-500" />}
-                    label={<span className="flex items-center gap-1.5 font-medium text-gray-300"><Cloud size={12} className="text-gray-500" />{remote}</span>}
+                    label={<span className="flex items-center gap-1.5 font-medium text-gray-300"><Globe size={12} className="text-gray-500" />{remote}</span>}
                     right={<span className="font-mono text-[12px] text-gray-500">{bs.length}</span>}
                     onClick={() => setFolders({ ...folders, [key]: !isOpen })} onContextMenu={(e) => open(e, remoteHeaderMenu(remote))} />
                   {isOpen && renderTree(tree, 1, remote + "/", (b, d, label) => remoteRow(b, remote, d, label))}
