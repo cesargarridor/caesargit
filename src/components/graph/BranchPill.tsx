@@ -129,11 +129,17 @@ export function PillGroup({
       {rest.length > 0 && (
         <span
           ref={chip}
-          className="shrink-0 cursor-default rounded-[10px] bg-elev px-1.5 font-mono text-[12px] leading-4 text-gray-400 ring-1 ring-line transition-colors hover:text-amber hover:ring-amber/60"
+          className="inline-flex shrink-0 cursor-default items-center gap-1 rounded-[10px] bg-elev px-1.5 font-mono text-[12px] leading-4 text-gray-400 ring-1 ring-line transition-colors hover:text-amber hover:ring-amber/60"
           onMouseEnter={show}
           onMouseLeave={hide}
+          title={rest.map((p) => p.label).join(", ")}
         >
-          +{rest.length}
+          {rest.slice(0, 3).map((p) => (
+            <span key={p.key} className="shrink-0">
+              {p.tag ? <Tag size={10} /> : p.stash ? <Archive size={10} /> : p.local ? <Monitor size={10} /> : <Cloud size={10} />}
+            </span>
+          ))}
+          <span>{rest.length > 1 ? `+${rest.length}` : "+1"}</span>
         </span>
       )}
       {connect && <span className="h-px min-w-1 flex-1" style={{ background: laneColor(custom(first) ?? lane), opacity: 0.55 }} />}
