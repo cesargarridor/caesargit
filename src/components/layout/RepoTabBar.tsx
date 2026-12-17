@@ -9,6 +9,17 @@ import { tx } from "../../lib/i18n";
 import { Sidebar } from "./Sidebar";
 export const IS_MAC = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform);
 
+/** ↑n ↓n de la rama actual respecto a su upstream, según lo último que git sabe (sin consultar la red). */
+function SyncBadge({ t }: { t: { branches: { isHead: boolean; ahead: number; behind: number }[] } }) {
+  const b = t.branches.find((x) => x.isHead);
+  if (!b || (b.ahead <= 0 && b.behind <= 0)) return null;
+  return (
+    <span className="ml-1 shrink-0 font-mono text-[12px]" title={`${b.ahead > 0 ? tx("{0} commit(s) por subir", b.ahead) : ""}${b.ahead > 0 && b.behind > 0 ? " · " : ""}${b.behind > 0 ? tx("{0} commit(s) por bajar", b.behind) : ""}`}>
+      {b.ahead > 0 && <span className="text-amber">↑{b.ahead}</span>}{b.behind > 0 && <span className="ml-1 text-sky-400">↓{b.behind}</span>}
+    </span>
+  );
+}
+
 const conflictsOf = (t: { status?: { files: { conflicted?: boolean }[] } | null }) => t.status?.files.filter((f) => f.conflicted).length ?? 0;
 
 /** Botón que alterna entre pestañas arriba y pestañas a la izquierda (ramas arriba). */
@@ -163,7 +174,7 @@ export function RepoTabBar({ vertical = false }: { vertical?: boolean }) {
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-medium">{name}</div>
                   {t.status?.branch && (
-                    <div className="flex items-center gap-1 truncate font-mono text-[12px] text-amber"><GitBranch size={10} className="shrink-0" /><span className="truncate">{t.status.branch}</span></div>
+                    <div className="flex items-center gap-1 truncate font-mono text-[12px] text-amber"><GitBranch size={10} className="shrink-0" /><span className="truncate">{t.status.branch}</span><SyncBadge t={t} /></div>
                   )}
                 </div>
                 {conflictsOf(t) > 0 && <span className="shrink-0 rounded-full bg-git-conflict px-1.5 font-mono text-[11px] text-white" title={tx("Conflictos")}>{conflictsOf(t)}</span>}
@@ -237,6 +248,7 @@ export function RepoTabBar({ vertical = false }: { vertical?: boolean }) {
                 <GitBranch size={10} className="shrink-0" /><span className="truncate">{t.status.branch}</span>
               </span>
             )}
+            {t.status?.branch && <SyncBadge t={t} />}
             {conflictsOf(t) > 0 && <span className="shrink-0 rounded-full bg-git-conflict px-1.5 font-mono text-[11px] text-white" title={tx("Conflictos")}>{conflictsOf(t)}</span>}
             {dirty && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-git-modified" title={tx("Cambios sin commitear")} />}
             <button

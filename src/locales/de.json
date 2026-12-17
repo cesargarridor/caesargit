@@ -863,6 +863,8 @@
  "y modificado en el otro lado.": "und auf der anderen Seite geändert.",
  "{0}\n\nSe borra su carpeta de trabajo.": "{0}\n\nSein Arbeitsordner wird gelöscht.",
  "{0} commit(s)": "{0} Commit(s)",
+ "{0} commit(s) por bajar": "{0} Commit(s) zum Pullen",
+ "{0} commit(s) por subir": "{0} Commit(s) zum Pushen",
  "{0} conflicto{1} restante{2}": "{0} Konflikt(e) übrig",
  "{0} copiado": "{0} kopiert",
  "{0} marcas": "{0} Markierungen",

@@ -864,6 +864,8 @@
  "y modificado en el otro lado.": "et modifié de l’autre côté.",
  "{0}\n\nSe borra su carpeta de trabajo.": "{0}\n\nSon dossier de travail est supprimé.",
  "{0} commit(s)": "{0} commit(s)",
+ "{0} commit(s) por bajar": "{0} commit(s) à récupérer",
+ "{0} commit(s) por subir": "{0} commit(s) à pousser",
  "{0} conflicto{1} restante{2}": "{0} conflit(s) restant(s)",
  "{0} copiado": "{0} copié",
  "{0} marcas": "{0} repères",
