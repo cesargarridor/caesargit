@@ -154,17 +154,60 @@ function TrustDialog() {
   );
 }
 
+/** Resume un error de git en un título claro y, si se puede, una pista de qué hacer. El texto completo queda en "Ver detalle". */
+function friendlyError(raw: string): { title: string; hint?: string } {
+  const t = raw.replace(/\r/g, "");
+  const has = (re: RegExp) => re.test(t);
+  if (has(/would be overwritten by (merge|checkout)/i)) {
+    const files = t.split("\n").filter((l) => /^\s+\S/.test(l) && !/^\s*(error|fatal|please|aborting)/i.test(l)).map((l) => l.trim());
+    return { title: tx("Tienes cambios locales que esta operación sobrescribiría"), hint: tx("Haz commit o stash de tus cambios y vuelve a intentarlo.") + (files.length ? "\n" + files.slice(0, 4).join("\n") + (files.length > 4 ? "\n…" : "") : "") };
+  }
+  if (has(/Failed to write item to store|credential|Credential Manager|aws\.exe/i)) return { title: tx("No se pudieron usar las credenciales guardadas"), hint: tx("Revisa el Credential Manager de tu sistema o vuelve a iniciar sesión en el remoto.") };
+  if (has(/Authentication failed|could not read (Username|Password)|Permission denied \(publickey\)|HTTP 40[13]|access denied/i)) return { title: tx("No se pudo autenticar con el remoto"), hint: tx("Comprueba tu usuario, token o clave SSH.") };
+  if (has(/Could not resolve host|unable to access|Connection (timed out|refused|reset)|Network is unreachable/i)) return { title: tx("No se pudo conectar con el remoto"), hint: tx("Comprueba tu conexión a internet o la URL del remoto.") };
+  if (has(/CONFLICT|Automatic merge failed|could not apply/i)) return { title: tx("La operación dejó conflictos"), hint: tx("Resuélvelos en la lista de archivos en conflicto y continúa.") };
+  if (has(/non-fast-forward|\[rejected\]|fetch first|Updates were rejected/i)) return { title: tx("El remoto tiene commits que no tienes"), hint: tx("Haz pull antes de subir tus cambios.") };
+  if (has(/not a git repository/i)) return { title: tx("Esta carpeta no es un repositorio git") };
+  if (has(/index\.lock/i)) return { title: tx("Hay otra operación de git en curso"), hint: tx("Espera a que termine; si no hay ninguna, borra .git/index.lock.") };
+  if (has(/no upstream branch|has no upstream/i)) return { title: tx("La rama no tiene rama remota asociada"), hint: tx("Súbela primero con push para crearla.") };
+  const line = t.split("\n").map((l) => l.trim()).find((l) => /^(fatal|error):/i.test(l)) ?? t.split("\n").find((l) => l.trim()) ?? t;
+  return { title: line.replace(/^(fatal|error):\s*/i, "").slice(0, 160) };
+}
+
+function ToastItem({ t, dismiss }: { t: { id: number; kind: string; text: string }; dismiss: (id: number) => void }) {
+  const [open, setOpen] = useState(false);
+  const isErr = t.kind === "error";
+  const f = isErr ? friendlyError(t.text) : null;
+  const long = !!f && (t.text.trim() !== f.title || !!f.hint);
+  return (
+    <div className={`pointer-events-auto flex items-start gap-2 rounded-md border bg-elev px-3 py-2 text-xs shadow-pop animate-slide-in ${isErr ? "border-git-deleted/60" : "border-line"}`}>
+      <div className="min-w-0 flex-1">
+        {f ? (
+          <>
+            <div className="flex items-start gap-1.5 font-semibold text-red-300"><AlertTriangle size={13} className="mt-px shrink-0" /><span className="break-words">{f.title}</span></div>
+            {f.hint && <div className="mt-1 whitespace-pre-wrap break-words text-gray-300">{f.hint}</div>}
+            {long && (
+              <button className="mt-1 text-[11px] text-gray-500 underline hover:text-gray-200" onClick={() => setOpen((v) => !v)}>
+                {open ? tx("Ocultar detalle") : tx("Ver detalle")}
+              </button>
+            )}
+            {open && <pre className="thin-scroll mt-1 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded bg-black/30 p-2 font-mono text-[11px] text-red-300/90">{t.text}</pre>}
+          </>
+        ) : (
+          <span className="whitespace-pre-wrap break-words text-gray-200">{t.text}</span>
+        )}
+      </div>
+      <button onClick={() => dismiss(t.id)} className="shrink-0 text-gray-500 hover:text-gray-200"><X size={12} /></button>
+    </div>
+  );
+}
+
 function Toasts() {
   const toasts = useRepoStore((s) => s.toasts);
   const dismiss = useRepoStore((s) => s.dismissToast);
   return (
-    <div className="pointer-events-none fixed bottom-4 right-4 z-[70] flex w-[380px] flex-col gap-2">
-      {toasts.map((t) => (
-        <div key={t.id} className={`pointer-events-auto flex items-start gap-2 rounded-md border bg-elev px-3 py-2 text-xs shadow-pop animate-slide-in ${t.kind === "error" ? "border-git-deleted/60" : "border-line"}`}>
-          <span className={`flex-1 whitespace-pre-wrap break-words ${t.kind === "error" ? "text-red-300" : "text-gray-200"}`}>{t.text}</span>
-          <button onClick={() => dismiss(t.id)} className="text-gray-500 hover:text-gray-200"><X size={12} /></button>
-        </div>
-      ))}
+    <div className="pointer-events-none fixed bottom-4 right-4 z-[70] flex w-[min(420px,calc(100vw-2rem))] flex-col gap-2">
+      {toasts.map((t) => <ToastItem key={t.id} t={t} dismiss={dismiss} />)}
     </div>
   );
 }

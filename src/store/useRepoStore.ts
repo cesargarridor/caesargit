@@ -288,7 +288,7 @@ export const useRepoStore = create<RepoState>((set, get) => {
   const pushToast = (text: string, kind: Toast["kind"] = "error") => {
     const id = ++toastSeq;
     set((s) => ({ toasts: [...s.toasts.slice(-3), { id, kind, text }] }));
-    setTimeout(() => get().dismissToast(id), kind === "error" ? 8000 : 3500);
+    setTimeout(() => get().dismissToast(id), kind === "error" ? 20000 : 3500);
   };
 
   const rememberRecent = (path: string) => {
