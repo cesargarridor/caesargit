@@ -1776,7 +1776,7 @@ mod tests {
         unset_upstream(cp.clone(), "main".into()).await.unwrap();
         set_upstream(cp.clone(), "main".into(), "origin/main".into()).await.unwrap();
         let s2 = commit_file(&p, d, "b.txt", "2\n", "nuevo en origen").await;
-        c::fetch(cp.clone(), false, false).await.unwrap();
+        c::fetch(cp.clone(), false, false, None).await.unwrap();
         fast_forward_branch(cp.clone(), "main".into(), None).await.unwrap();
         assert_eq!(sh(&cdir, &["rev-parse", "main"]).trim(), s2);
         assert_eq!(sh(&cdir, &["symbolic-ref", "--short", "HEAD"]).trim(), "rama", "sin checkout");
