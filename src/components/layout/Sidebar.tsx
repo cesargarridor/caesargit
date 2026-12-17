@@ -53,7 +53,7 @@ function Row(props: {
     <div
       {...drop}
       className={`group row-h row-hover flex cursor-default items-center gap-1.5 pr-2 text-xs data-[drop-hot]:outline data-[drop-hot]:outline-1 data-[drop-hot]:outline-amber/70 ${props.selected ? "row-selected" : ""} ${props.dim ? "opacity-45" : ""} ${props.bold ? "font-semibold text-gray-50" : ""}`}
-      style={{ paddingLeft: 16 + (props.depth ?? 0) * 18, ...(props.current ? { background: "rgba(63, 185, 80, 0.30)" } : {}) }}
+      style={{ paddingLeft: 16 + (props.depth ?? 0) * 28, ...(props.current ? { background: "rgba(63, 185, 80, 0.30)" } : {}) }}
       title={props.title}
       onPointerDown={(e) => { if (props.dragSrc) beginRefDrag(e, props.dragSrc); }}
       onClick={props.onClick} onDoubleClick={props.onDoubleClick}
