@@ -86,40 +86,41 @@ function FileRow({ f, staged, selected, active, depth, tree, onClick, onToggle, 
       onClick={onClick}
       onContextMenu={onMenu}
       style={tree ? { paddingLeft: 12 + depth * 14 } : undefined}
-      className={`group relative flex cursor-pointer select-none items-center gap-2.5 py-[7px] pr-2 text-[15px] hover:bg-elev ${tree ? "" : "pl-3"} ${selected || active ? "bg-amber/20" : ""} ${active ? "shadow-[inset_3px_0_0_rgb(var(--c-accent))]" : ""}`}
+      className={`group relative flex cursor-pointer select-none items-center gap-2.5 overflow-hidden py-[7px] pr-2 text-[15px] hover:bg-elev ${tree ? "" : "pl-3"} ${selected || active ? "bg-amber/20" : ""} ${active ? "shadow-[inset_3px_0_0_rgb(var(--c-accent))]" : ""}`}
     >
       <StatusIcon status={ch === " " ? "M" : ch} />
-      <span className="flex min-w-0 flex-1 items-baseline" title={f.path}>
+      {/* La carpeta se recorta con «…» y el nombre del archivo nunca se corta. Los botones salen encima, al final, solo al pasar el ratón. */}
+      <span className="flex min-w-0 flex-1 items-baseline overflow-hidden" title={f.path}>
         {!tree && dir && <span className="min-w-0 truncate text-gray-400">{dir}</span>}
-        <span className="min-w-[5ch] shrink-[0.15] truncate font-medium text-gray-50">{name}</span>
+        <span className="shrink-0 whitespace-nowrap font-medium text-gray-50">{name}</span>
       </span>
+      <span className="pointer-events-none absolute inset-y-0 right-0 flex items-center gap-1 bg-gradient-to-l from-elev from-85% to-transparent py-0 pl-8 pr-2 opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
       {onDiscard && (
-        <button title={tx("Descartar cambios")} onClick={(e) => { e.stopPropagation(); onDiscard(); }} className="hidden shrink-0 rounded p-1 text-gray-400 hover:bg-line hover:text-git-deleted group-hover:block">
+        <button title={tx("Descartar cambios")} onClick={(e) => { e.stopPropagation(); onDiscard(); }} className="shrink-0 rounded p-1 text-gray-400 hover:bg-line hover:text-git-deleted">
           <RotateCcw size={15} />
         </button>
       )}
-      <button title={tx("Más")} onClick={onMenu} className="hidden shrink-0 rounded p-1 text-gray-400 hover:bg-line hover:text-amber group-hover:block">
+      <button title={tx("Más")} onClick={onMenu} className="shrink-0 rounded p-1 text-gray-400 hover:bg-line hover:text-amber">
         <MoreHorizontal size={15} />
       </button>
       <button
         onClick={(e) => { e.stopPropagation(); onToggle(); }}
         title={staged ? tx("Quitar del stage (U)") : tx("Añadir al stage (S)")}
-        // Solo se ve al pasar el ratón por la fila (o al enfocarlo con el teclado): sin él la lista queda limpia.
-        className={`shrink-0 whitespace-nowrap rounded border px-2.5 py-0.5 text-[13px] font-semibold opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 ${staged
+        className={`shrink-0 whitespace-nowrap rounded border px-2.5 py-0.5 text-[13px] font-semibold ${staged
           ? "border-git-modified/70 bg-git-modified/20 text-git-modified hover:bg-git-modified hover:text-onacc"
           : "border-git-added/70 bg-git-added/20 text-git-added hover:bg-git-added hover:text-white"}`}>
         {staged ? tx("Unstage File") : tx("Stage File")}
       </button>
+      </span>
     </div>
   );
 }
 
 function SectionHeader(props: { title: string; count: number; children?: React.ReactNode }) {
   return (
-    <div className="sticky top-0 z-10 flex items-center gap-2 border-y border-line bg-panel px-3 py-2 text-[15px] font-semibold tracking-wide text-gray-100">
-      <span>{props.title} ({props.count})</span>
-      <span className="flex-1" />
-      {props.children}
+    <div className="sticky top-0 z-10 flex flex-wrap items-center gap-x-2 gap-y-1.5 border-y border-line bg-panel px-3 py-2 text-[15px] font-semibold tracking-wide text-gray-100">
+      <span className="shrink-0 whitespace-nowrap">{props.title} ({props.count})</span>
+      <span className="ml-auto flex flex-wrap items-center justify-end gap-1.5 [&_button]:whitespace-nowrap">{props.children}</span>
     </div>
   );
 }
