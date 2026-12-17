@@ -552,7 +552,7 @@ pub async fn push_tag(repo_path: String, remote: String, name: String) -> Result
 // ---------------------------------------------------------------- remoto
 
 #[tauri::command]
-pub async fn fetch(repo_path: String, all: bool, prune: bool) -> Result<()> {
+pub async fn fetch(repo_path: String, all: bool, prune: bool, silent: Option<bool>) -> Result<()> {
     let r = root(&repo_path).await?;
     let mut a = vec!["fetch"];
     if all {
@@ -561,7 +561,12 @@ pub async fn fetch(repo_path: String, all: bool, prune: bool) -> Result<()> {
     if prune {
         a.push("--prune");
     }
-    executor::write(&r, &a).await?;
+    // fetch automático: el Credential Manager no debe abrir ventanas (falla en silencio)
+    if silent.unwrap_or(false) {
+        executor::write_env(&r, &a, &[("GCM_INTERACTIVE", "never")]).await?;
+    } else {
+        executor::write(&r, &a).await?;
+    }
     Ok(())
 }
 

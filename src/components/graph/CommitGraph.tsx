@@ -7,7 +7,7 @@ import type { GraphColumn, GraphRow } from "../../types/git";
 import { GraphSkeleton, EmptyState } from "../layout/Visuals";
 import { GraphCell, LANE_W, ROW_H, type LaneMap } from "./GraphCell";
 import { ColumnHeader, colStyle } from "./ColumnHeader";
-import { BranchPill, PillGroup, groupRefs, type PillModel } from "./BranchPill";
+import { PillGroup, groupRefs, type PillModel } from "./BranchPill";
 import { DragDropLayer } from "./DragDropLayer";
 import { SearchBar, highlight, useGraphSearch } from "./SearchBar";
 import {
@@ -81,8 +81,6 @@ const Row = memo(function Row(p: RowProps) {
   const dim = p.hoverLane !== null && r.colorIdx !== p.hoverLane ? { opacity: 0.3 } : undefined;
   const pills = useMemo(() => groupRefs(c.refs), [c.refs]);
   const firstBranch = c.refs.find((x) => x.kind === "local" || x.kind === "head")?.name;
-  const wipPill: PillModel | null = p.branch
-    ? { key: "wip", label: p.branch, local: true, head: true, remotes: [], tag: false, stash: false } : null;
   const hl = p.scope === "all" || p.scope === "message";
 
   return (
@@ -102,7 +100,7 @@ const Row = memo(function Row(p: RowProps) {
             return (
               <div key="ref" style={{ ...colStyle(col), ...dim }} className="flex h-full items-center overflow-hidden px-2">
                 {r.isWip
-                  ? wipPill && <BranchPill pill={wipPill} lane={r.colorIdx} />
+                  ? null
                   : <PillGroup
                       pills={pills} lane={r.colorIdx} branchColors={p.branchColors} connect={next?.id === "graph"}
                       onContext={(e, pill) => p.onPillMenu(e, pill, r)} onHoverLane={p.onHoverLane}
